@@ -125,7 +125,7 @@
   },
   {
     "crate": "p521",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "upstream": "RustCrypto",
     "repo": "https://github.com/RustCrypto/elliptic-curves/tree/master/p521",
     "license": "MIT OR Apache-2.0",
@@ -159,7 +159,7 @@
   },
   {
     "crate": "ecdsa",
-    "version": "0.17.0",
+    "version": "0.17.1",
     "upstream": "RustCrypto",
     "repo": "https://github.com/RustCrypto/signatures/tree/master/ecdsa",
     "license": "MIT OR Apache-2.0",
@@ -240,7 +240,7 @@
   },
   {
     "crate": "curve25519-dalek",
-    "version": "5.0.0",
+    "version": "5.1.0",
     "upstream": "dalek-cryptography",
     "repo": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek",
     "license": "BSD-3-Clause",
@@ -250,14 +250,15 @@
       "by": "Quarkslab",
       "year": 2019,
       "report": "https://blog.quarkslab.com/security-audit-of-dalek-libraries.html",
-      "note": "Reviewed by Quarkslab in 2019, for Tari, which found minor issues only; x25519-dalek and ed25519-dalek were reviewed only marginally. Fixes came after that review: RUSTSEC-2022-0093 in the 1.x line of ed25519-dalek, and a timing fix in Scalar arithmetic (RUSTSEC-2024-0344). polyjose uses a later release line."
+      "note": "Reviewed by Quarkslab in 2019, for Tari, which found minor issues only; x25519-dalek and ed25519-dalek were reviewed only marginally. Fixes came after that review: RUSTSEC-2022-0093 in the 1.x line of ed25519-dalek, a timing fix in Scalar arithmetic (RUSTSEC-2024-0344), and a fix to the AVX-512 backend (RUSTSEC-2026-0620). polyjose uses a later release line."
     },
     "sources": [
       "https://crates.io/crates/curve25519-dalek",
       "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek",
       "https://blog.quarkslab.com/security-audit-of-dalek-libraries.html",
       "https://rustsec.org/advisories/RUSTSEC-2022-0093.html",
-      "https://rustsec.org/advisories/RUSTSEC-2024-0344.html"
+      "https://rustsec.org/advisories/RUSTSEC-2024-0344.html",
+      "https://rustsec.org/advisories/RUSTSEC-2026-0620.html"
     ]
   },
   {
