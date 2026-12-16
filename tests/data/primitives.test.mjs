@@ -31,14 +31,14 @@ const ALL = [...RUSTCRYPTO, ...DALEK, ...RUST_RANDOM];
 // Quarkslab post names subtle among the libraries it audited.
 const REVIEWED = ['aes-gcm', 'k256', 'curve25519-dalek', 'rsa', 'crypto-bigint', 'subtle'];
 
-// Each crate's exact version in polyjose's Cargo.lock at commit 7b336cf (0.5.0), copied
+// Each crate's exact version in polyjose's Cargo.lock at commit d607da2 (0.5.1), copied
 // by hand. A fixture on purpose: the data file is compared with the lockfile's
 // values, not with itself.
 const LOCKED = {
   aes: '0.9.4', 'aes-gcm': '0.11.1', 'aes-kw': '0.3.1', cbc: '0.2.1', hmac: '0.13.0', sha2: '0.11.1',
-  pbkdf2: '0.13.0', p256: '0.14.0', p384: '0.14.0', p521: '0.14.0', k256: '0.14.0', ecdsa: '0.17.0',
+  pbkdf2: '0.13.0', p256: '0.14.0', p384: '0.14.0', p521: '0.14.1', k256: '0.14.0', ecdsa: '0.17.1',
   'elliptic-curve': '0.14.3', rsa: '0.10.0', 'crypto-bigint': '0.7.11', zeroize: '1.9.1',
-  'curve25519-dalek': '5.0.0', 'ed25519-dalek': '3.0.0', 'x25519-dalek': '3.0.0', subtle: '2.6.1',
+  'curve25519-dalek': '5.1.0', 'ed25519-dalek': '3.0.0', 'x25519-dalek': '3.0.0', subtle: '2.6.1',
   getrandom: '0.4.3',
 };
 
@@ -418,7 +418,7 @@ test('page: each row shows the crate\'s locked version, and says where the versi
     assert.match(row, new RegExp(`<td class="version[^"]*"[^>]*>\\s*<code[^>]*>${p.version.replace(/\./g, '\\.')}</code>`), `${p.crate}: version cell`);
   }
   assert.match(text, /Cargo\.lock/);
-  assert.match(text, /commit 7b336cf/);
+  assert.match(text, /commit d607da2/);
   assert.doesNotMatch(text, /before 0\.1\.0 is published/);
 });
 
@@ -429,9 +429,9 @@ test('page: thanks the upstream maintainers by project name, and shows versions 
   }
   // The page's framing sentence names the polyjose release it describes. Only
   // that exact sentence is exempt; any other x.y.z still fails.
-  const framing = 'This page describes polyjose 0.5.0.';
+  const framing = 'This page describes polyjose 0.5.1.';
   assert.ok(text.includes(framing), 'the framing sentence is on the page');
   const outsideTable = textOf(main.replace(/<table class="primitives[^"]*"[\s\S]*?<\/table>/, ' ')).split(framing).join(' ');
   const versions = [...outsideTable.matchAll(/\bv?\d+\.\d+\.\d+(?:-[\w.]+)?/g)].map((m) => m[0]);
-  assert.deepEqual([...new Set(versions)].filter((v) => v !== '0.5.0'), [], 'outside the table, only the release the page describes');
+  assert.deepEqual([...new Set(versions)].filter((v) => v !== '0.5.1'), [], 'outside the table, only the release the page describes');
 });
