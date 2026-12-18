@@ -53,7 +53,7 @@ polyjose calls only the crate's blinded private-key operations. [Security model 
 
 ## ML-DSA signatures
 
-polyjose uses `ml-dsa` to sign and verify the post-quantum `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` signatures of [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964). It has had no independent audit, as its README says. The advisories in its row affected release candidates, not the release polyjose uses. polyjose checks it against the Wycheproof, RFC 9964 and NIST ACVP key-generation vectors, and against a second implementation (the `fips204` crate, a test-only dependency). [Security model › ML-DSA signing](/security/model/#ml-dsa-signing) describes how polyjose signs with it and what it keeps in memory.
+polyjose uses `ml-dsa` to sign and verify the post-quantum `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` signatures of [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964). It has had no independent audit, as its README says. The advisories in its row affected only versions before 0.1.0 (pre-releases and release candidates), not the release polyjose uses. polyjose checks it against the Wycheproof, RFC 9964 and NIST ACVP key-generation vectors, and against a second implementation (the `fips204` crate, a test-only dependency). [Security model › ML-DSA signing](/security/model/#ml-dsa-signing) describes how polyjose signs with it and what it keeps in memory.
 
 ## No SHA-1 and no RSA1_5
 

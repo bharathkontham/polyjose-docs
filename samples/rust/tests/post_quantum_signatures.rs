@@ -129,7 +129,9 @@ fn generate_sign_and_verify_with_a_set() -> Result<(), Error> {
     let claims = claims();
     // docs:start post-quantum-signatures/sign
     // The signing key carries the kid, so the JWT header names it (RFC 7515 §4.1.4).
-    let signing_key = with_kid(&private_key, &kid)?;
+    let mut signing_key = private_key.to_object();
+    signing_key.insert("kid", kid.as_str());
+    let signing_key = Jwk::from_object(&signing_key)?;
     let token = jwt::sign(
         &claims,
         &IssueOptions::new(SigningAlg::MlDsa65),
