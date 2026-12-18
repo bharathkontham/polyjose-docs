@@ -73,6 +73,7 @@ final class PostQuantumSignaturesTests: XCTestCase {
         let claims = claims()
         // docs:start post-quantum-signatures/sign
         // The signing key carries the kid, so the JWT header names it (RFC 7515 §4.1.4).
+        // withKid is a helper of these samples: it adds the "kid" member to the JWK's JSON.
         let signingKey = try withKid(privateJwk, kid: kid)
         let token = try jwtSign(claims: claims, key: signingKey, options: JwtSignOptions(alg: "ML-DSA-65"))
         // docs:end post-quantum-signatures/sign

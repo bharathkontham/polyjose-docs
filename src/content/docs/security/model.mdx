@@ -34,13 +34,37 @@ Two known deviations of `rsa`:
 
 ### ML-DSA signing
 
-`ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964)) come from the RustCrypto `ml-dsa` crate, which has had no independent audit; [Cryptographic foundations](/security/cryptographic-foundations/) gives its status and the advisories against its release candidates.
+`ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964)) come from the RustCrypto `ml-dsa` crate, which has had no independent audit; [Cryptographic foundations](/security/cryptographic-foundations/) gives its status and its advisories, which affected only versions before 0.1.0 (pre-releases and release candidates).
 
-- **Signing is hedged.** Every signature takes 32 fresh bytes from the operating system's CSPRNG, which is the default ("hedged") variant of FIPS 204's signing algorithm. RFC 9964 §7 leaves the choice between randomized and deterministic signing to [RFC 9881 §9](https://www.rfc-editor.org/rfc/rfc9881#section-9), which says that randomized signing "is easier to harden against fault and hardware side-channel attacks". A verifier can't tell the two apart. If the generator fails, signing fails with `RandomnessUnavailable` and returns no signature. There is no deterministic mode.
+- **Signing is hedged.** Every signature takes 32 fresh bytes from the operating system's CSPRNG, which is the default ("hedged") variant of FIPS 204's signing algorithm. RFC 9964 §7 refers implementers to [RFC 9881 §9](https://www.rfc-editor.org/rfc/rfc9881#section-9) for guidance on randomized and deterministic signing, which says that randomized signing "is easier to harden against fault and hardware side-channel attacks". A verifier can't tell the two apart. If the generator fails, signing fails with `RandomnessUnavailable` and returns no signature. There is no deterministic mode.
 - **The context is always empty**, and only pure ML-DSA is offered, as RFC 9964 §5 and §7.2 require: no HashML-DSA.
 - **Private keys are checked when imported.** The seed in `priv` must be 32 bytes, and the public key derived from it must equal `pub`; otherwise the key fails with `InvalidKey`. RFC 9964 §7.4 warns that mismatched parameters can lead to private key compromise.
 - **What stays in memory.** A private ML-DSA key holds its 32-byte seed and the expanded signing key built when it was imported, so signing never expands the seed again. Both are wiped when the key is dropped, through `zeroize`, and neither appears in `Debug` output or error messages. A public key holds only its `pub` bytes.
 - **No platform-held ML-DSA keys yet.** CryptoKit and the Android Keystore can hold ML-DSA-65 and ML-DSA-87 keys, but polyjose doesn't use them for ML-DSA: an ML-DSA private key is always a JWK that polyjose holds, as above.
+
+**Thread stack.** Importing or generating a private ML-DSA key, and signing, use large temporaries on the stack, and polyjose overwrites that stack as soon as each step returns, so that no copy of the secret is left there. In a release build these steps need this much free stack below the caller, measured on 64-bit Arm macOS (WebAssembly needs about the same):
+
+<table tabindex="0">
+	<caption>Free thread stack for ML-DSA in a release build</caption>
+	<thead>
+		<tr>
+			<th scope="col">Operation</th>
+			<th scope="col"><code>ML-DSA-44</code></th>
+			<th scope="col"><code>ML-DSA-65</code></th>
+			<th scope="col"><code>ML-DSA-87</code></th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr><th scope="row">Private-key import (a JWK, or a JWK Set member, with <code>priv</code>), key generation</th><td>about 165 KiB</td><td>about 230 KiB</td><td>about 310 KiB</td></tr>
+		<tr><th scope="row">Signing</th><td>about 130 KiB</td><td>about 140 KiB</td><td>about 185 KiB</td></tr>
+		<tr><th scope="row">Verification</th><td>about 100 KiB</td><td>about 115 KiB</td><td>about 135 KiB</td></tr>
+	</tbody>
+</table>
+
+- **512 KiB threads.** In a release build, ML-DSA-87 runs on a 512 KiB thread, the default size of Apple's secondary threads; polyjose's Kotlin (JVM and Android) and Swift (`Thread` and `Task`) tests check this.
+- **Debug builds need more.** Unoptimized code takes about 285, 395 and 510 KiB for ML-DSA-44, ML-DSA-65 and ML-DSA-87, so run debug builds on threads larger than 512 KiB.
+- **Untrusted JWK input.** A private JWK, or a JWK Set member, that carries `priv` is expanded, and the stack wiped, before its public key can be compared with `pub` and the key rejected (RFC 9964 §7.4). A forged key from an untrusted source therefore costs the full import figure above: don't parse untrusted JWK input on a thread with less stack than that.
+- **Verification and public keys** hold no secret and wipe nothing: importing a public key needs a few KiB, and verifying needs the figures in the table.
 
 ### Platform keys
 

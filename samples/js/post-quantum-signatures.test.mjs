@@ -103,7 +103,7 @@ test('generate an ML-DSA-65 key, sign a JWT and verify it against a JWK Set', as
   // docs:start post-quantum-signatures/sign
   // The signing key carries the kid, so the JWT header names it (RFC 7515 §4.1.4).
   const token = await jwtSign(
-    { iss: 'https://issuer.example', sub: 'user-123', aud: 'https://api.example', exp: nowSeconds() + 300 },
+    { iss: 'https://issuer.example', sub: 'user-123', aud: 'https://api.example', exp: Math.floor(Date.now() / 1000) + 300 },
     { ...privateJwk, kid },
     { alg: 'ML-DSA-65' },
   );
