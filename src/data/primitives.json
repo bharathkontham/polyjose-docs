@@ -226,6 +226,25 @@
     ]
   },
   {
+    "crate": "ml-dsa",
+    "version": "0.1.3",
+    "upstream": "RustCrypto",
+    "repo": "https://github.com/RustCrypto/signatures/tree/master/ml-dsa",
+    "license": "MIT OR Apache-2.0",
+    "purpose": "ML-DSA (FIPS 204) signing and verification for ML-DSA-44, ML-DSA-65 and ML-DSA-87, with the module-lattice, shake and keccak crates beneath it.",
+    "audit": {
+      "status": "none-found",
+      "note": "No public independent audit found, and the crate's README warns that it has had none. GHSA-hcp2-x6j4-29j7 (RUSTSEC-2025-0144), GHSA-5x2r-hc65-25f9 and GHSA-h37v-hp6w-2pp8 affected release candidates only; none affects the release polyjose locks. polyjose checks it with the Wycheproof, RFC 9964 and NIST ACVP key-generation vectors and a differential test against the fips204 crate."
+    },
+    "sources": [
+      "https://crates.io/crates/ml-dsa",
+      "https://github.com/RustCrypto/signatures/tree/master/ml-dsa",
+      "https://rustsec.org/advisories/RUSTSEC-2025-0144.html",
+      "https://github.com/advisories/GHSA-5x2r-hc65-25f9",
+      "https://github.com/advisories/GHSA-h37v-hp6w-2pp8"
+    ]
+  },
+  {
     "crate": "zeroize",
     "version": "1.9.1",
     "upstream": "RustCrypto",

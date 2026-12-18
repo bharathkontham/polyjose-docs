@@ -123,7 +123,7 @@ describe('built Markdown (dist/)', { skip: !existsSync(join(dist, 'llms.txt')) &
   const linked = () => [...llms().matchAll(/\]\(https:\/\/polyjose\.dev\/([^)]+\.md)\)/g)].map((m) => m[1]);
 
   test('llms.txt links every page, and each linked file exists', () => {
-    assert.equal(pages.length, 32);
+    assert.equal(pages.length, 33);
     const links = linked();
     assert.equal(new Set(links).size, pages.length, links.join('\n'));
     for (const link of links) assert.ok(existsSync(join(dist, link)), `missing dist/${link}`);

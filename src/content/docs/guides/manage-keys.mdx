@@ -23,13 +23,13 @@ In Rust, `keys::generate` takes a `keys::KeySpec`. RSA keys can't be generated (
 
 <Samples id="manage-keys/generate" />
 
-`jwkGenerateForAlg` (`keys::generate_for` in Rust) picks the key type for a JWS `alg`, a JWE `alg` or an `enc`, and sets the key's `alg` member, so the key can't be used with any other algorithm ([RFC 7517 §4.4](https://www.rfc-editor.org/rfc/rfc7517#section-4.4)). For `dir`, generate the key for its `enc`. ECDH-ES works on several curves, so it fails with `InvalidKey` here: generate an EC or X25519 key by curve instead. PBES2 passwords aren't generated.
+`jwkGenerateForAlg` (`keys::generate_for` in Rust) picks the key type for a JWS `alg`, a JWE `alg` or an `enc`, and sets the key's `alg` member, so the key can't be used with any other algorithm ([RFC 7517 §4.4](https://www.rfc-editor.org/rfc/rfc7517#section-4.4)). For `dir`, generate the key for its `enc`. ECDH-ES works on several curves, so it fails with `InvalidKey` here: generate an EC or X25519 key by curve instead. PBES2 passwords aren't generated. For `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` it returns an `AKP` key, and it is the only way to generate one (see [ML-DSA keys](#ml-dsa-keys-akp)).
 
 <Samples id="manage-keys/generate-for-alg" />
 
 ## Publish only the public half
 
-`jwkToPublic` removes the private members: `d` of an EC or OKP key ([RFC 7518 §6.2.1](https://www.rfc-editor.org/rfc/rfc7518#section-6.2.1)), and `d`, `p`, `q`, `dp`, `dq` and `qi` of an RSA key ([§6.3.2](https://www.rfc-editor.org/rfc/rfc7518#section-6.3.2)). Publish or send only that public half: anyone who has the private key can sign or decrypt as you. An `oct` key has no public half: `jwkToPublic` fails with `UnsupportedAlgorithm`, and Rust's `Jwk::to_public` returns `None`.
+`jwkToPublic` removes the private members: `d` of an EC or OKP key ([RFC 7518 §6.2.1](https://www.rfc-editor.org/rfc/rfc7518#section-6.2.1)), `d`, `p`, `q`, `dp`, `dq` and `qi` of an RSA key ([§6.3.2](https://www.rfc-editor.org/rfc/rfc7518#section-6.3.2)), and `priv` of an AKP key ([RFC 9964 §3](https://www.rfc-editor.org/rfc/rfc9964#section-3)). Publish or send only that public half: anyone who has the private key can sign or decrypt as you. An `oct` key has no public half: `jwkToPublic` fails with `UnsupportedAlgorithm`, and Rust's `Jwk::to_public` returns `None`.
 
 <Samples id="manage-keys/to-public" />
 
@@ -62,6 +62,8 @@ DER has no label, so `jwkFromDer` always takes the format name, and DER of any o
 
 <Samples id="manage-keys/der" />
 
+ML-DSA (`AKP`) keys have no PEM or DER form in polyjose: exporting one fails with `UnsupportedAlgorithm`, and so does importing an ML-DSA key from PEM or DER ([RFC 9881](https://www.rfc-editor.org/rfc/rfc9881) forms). Keep them as JWKs.
+
 An imported key has no `alg`, because PEM and DER don't name a JOSE algorithm. Secret `oct` keys never go through PEM or DER, in either direction, so text from a PEM file can never become an HMAC key ([RFC 8725 §2.1](https://www.rfc-editor.org/rfc/rfc8725#section-2.1)).
 
 RSA public keys import and export as `spki` or `pkcs1`:
@@ -76,9 +78,19 @@ An RSA private key signs RS256 to PS512 tokens and decrypts RSA-OAEP-256. As a J
 
 Every imported RSA key is checked before use. Its modulus must be 2048 to 8192 bits, and its private members must belong to its `n` and `e`. A private JWK with only `d`, without the other members, fails with `InvalidKey`, and so does a key whose two primes differ too much in size. A key with more than two primes (`oth`) fails with `UnsupportedAlgorithm`. Encrypted private keys (`ENCRYPTED PRIVATE KEY`) are refused with `UnsupportedAlgorithm`: decrypt them with your platform's tools first.
 
+## ML-DSA keys (AKP)
+
+Keys for the post-quantum `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` algorithms use the `AKP` key type of [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964#section-3):
+
+- **`alg`** is required, and it names the one algorithm the key serves. An AKP key without `alg` fails with `InvalidKey`, one whose `alg` isn't an ML-DSA name fails with `UnsupportedAlgorithm`, and an `ML-DSA-65` key can't sign or verify `ML-DSA-87` (`KeyAlgorithmMismatch`).
+- **`pub`** is the public key: 1,312, 1,952 or 2,592 bytes for the three algorithms ([RFC 9964 §5](https://www.rfc-editor.org/rfc/rfc9964#section-5)).
+- **`priv`**, in a private key only, is the 32-byte seed the key pair is derived from ([RFC 9964 §4](https://www.rfc-editor.org/rfc/rfc9964#section-4)). Expanded private keys aren't accepted or produced. On import, polyjose derives the public key from the seed and refuses a key whose `pub` doesn't match, with `InvalidKey`.
+
+The thumbprint of an AKP key covers `alg`, `kty` and `pub` ([RFC 9964 §6](https://www.rfc-editor.org/rfc/rfc9964#section-6)). [Post-quantum signatures](/guides/post-quantum-signatures/) generates an ML-DSA key, signs and verifies with it on every platform, and shows it in a JWK Set.
+
 ## Thumbprints
 
-A JWK Thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)) is a hash of a key's required members, so it identifies the key whatever else the JWK holds. `jwkThumbprint` uses SHA-256 unless you pass `SHA-384` or `SHA-512`; SHA-1 isn't offered. `jwkThumbprintUri` returns the same value as a URI ([RFC 9278](https://www.rfc-editor.org/rfc/rfc9278)). In Rust, use `Jwk::thumbprint_sha256` and `Jwk::thumbprint_uri_sha256`, or `thumbprint` and `thumbprint_uri` with a `jwk::ThumbprintHash`. This sample computes the example of [RFC 7638 §3.1](https://www.rfc-editor.org/rfc/rfc7638#section-3.1):
+A JWK Thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)) is a hash of a key's required members, so it identifies the key whatever else the JWK holds. For an AKP key, `alg` is one of them. `jwkThumbprint` uses SHA-256 unless you pass `SHA-384` or `SHA-512`; SHA-1 isn't offered. `jwkThumbprintUri` returns the same value as a URI ([RFC 9278](https://www.rfc-editor.org/rfc/rfc9278)). In Rust, use `Jwk::thumbprint_sha256` and `Jwk::thumbprint_uri_sha256`, or `thumbprint` and `thumbprint_uri` with a `jwk::ThumbprintHash`. This sample computes the example of [RFC 7638 §3.1](https://www.rfc-editor.org/rfc/rfc7638#section-3.1):
 
 <Samples id="manage-keys/thumbprint" />
 

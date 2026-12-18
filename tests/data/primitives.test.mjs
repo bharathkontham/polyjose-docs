@@ -18,7 +18,7 @@ const byCrate = new Map(primitives.map((p) => [p.crate, p]));
 
 const RUSTCRYPTO = [
   'aes', 'aes-gcm', 'aes-kw', 'cbc', 'hmac', 'sha2', 'pbkdf2', 'p256', 'p384', 'p521',
-  'k256', 'ecdsa', 'elliptic-curve', 'rsa', 'crypto-bigint', 'zeroize',
+  'k256', 'ecdsa', 'elliptic-curve', 'rsa', 'crypto-bigint', 'zeroize', 'ml-dsa',
 ];
 const DALEK = ['curve25519-dalek', 'ed25519-dalek', 'x25519-dalek', 'subtle'];
 const RUST_RANDOM = ['getrandom'];
@@ -40,6 +40,9 @@ const LOCKED = {
   'elliptic-curve': '0.14.3', rsa: '0.10.0', 'crypto-bigint': '0.7.11', zeroize: '1.9.1',
   'curve25519-dalek': '5.1.0', 'ed25519-dalek': '3.0.0', 'x25519-dalek': '3.0.0', subtle: '2.6.1',
   getrandom: '0.4.3',
+  // ml-dsa is new in the next release: its version in the Cargo.lock of the polyjose commit in
+  // samples/pins, where every other version above is unchanged.
+  'ml-dsa': '0.1.3',
 };
 
 const STATUSES = ['audited', 'partial', 'none-found'];
@@ -133,7 +136,14 @@ test('a reviewed crate names the reviewer, the year and a link to the report', (
         assert.equal(key in p.audit, false, `${p.crate}: none-found must not carry audit.${key}`);
       }
       assert.ok(p.audit.note.startsWith(NONE_FOUND_NOTE), `${p.crate}: note must start "${NONE_FOUND_NOTE}"`);
-      assert.match(p.audit.note, /widely deployed/, `${p.crate}: note must say the crate is widely deployed`);
+      if (p.crate === 'ml-dsa') {
+        // Not widely deployed yet: the note gives the README's warning and the advisories instead.
+        assert.match(p.audit.note, /README warns that it has had none/, 'ml-dsa: the README warning');
+        assert.match(p.audit.note, /RUSTSEC-2025-0144\b[\s\S]*release candidates only/, 'ml-dsa: the advisories hit release candidates only');
+        assert.doesNotMatch(p.audit.note, /widely deployed/, 'ml-dsa: not claimed to be widely deployed');
+      } else {
+        assert.match(p.audit.note, /widely deployed/, `${p.crate}: note must say the crate is widely deployed`);
+      }
     } else {
       for (const key of ['by', 'year', 'report']) {
         assert.ok(key in p.audit, `${p.crate}: a reviewed crate needs audit.${key}`);
