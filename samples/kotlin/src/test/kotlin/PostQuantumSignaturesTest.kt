@@ -136,4 +136,31 @@ class PostQuantumSignaturesTest {
             }
         }
     }
+
+    @Test
+    fun reuseKey() {
+        val privateJwk = jwkGenerateForAlg("ML-DSA-65")
+        val publicJwk = jwkToPublic(privateJwk)
+        val claims = claims()
+        // docs:start post-quantum-signatures/reuse-key
+        // Parse each key once. Importing the private key expands its seed, the costly step.
+        val signer = Key.fromJwk(privateJwk)
+        val verifier = Key.fromJwk(publicJwk)
+
+        val token = jwtSignWithKey(claims, signer, JwtSignOptions(alg = "ML-DSA-65"))
+        // The first verification decodes the public key and keeps it; later ones reuse it.
+        val verified = jwtVerifyWithKey(
+            token,
+            verifier,
+            JwtVerifyOptions(allowedAlgs = listOf("ML-DSA-65"), issuers = listOf(ISSUER), audiences = listOf(AUDIENCE)),
+        )
+        signer.close() // wipes the seed and the expanded signing key
+        verifier.close()
+        // docs:end post-quantum-signatures/reuse-key
+        assertEquals("ML-DSA-65", verified.alg)
+        assertEquals(SUBJECT, JSONObject(verified.claims).getString("sub"))
+        assertEquals(3309, octets(token.substringAfterLast('.')), "RFC 9964 §5 Table 1")
+        assertEquals("InvalidKey", errorCodeOf { jwtSignWithKey(claims, signer, JwtSignOptions(alg = "ML-DSA-65")) })
+        assertEquals("InvalidKey", errorCodeOf { verifier.alg() })
+    }
 }

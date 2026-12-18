@@ -307,3 +307,53 @@ fn decryption_failed() -> Result<(), Error> {
     assert_eq!(err, Error::DecryptionFailed);
     Ok(())
 }
+
+/// A P-256 key pair for the reuse samples: the private JWK and the public JWK, as JSON text.
+fn p256_pair_json() -> Result<(String, String), Error> {
+    let private_key = keys::generate(KeySpec::Ec(EcCurve::P256))?;
+    let public_key = public_of(&private_key);
+    Ok((
+        private_key.to_json().to_string(),
+        public_key.to_json().to_string(),
+    ))
+}
+
+#[test]
+fn reuse_encrypt() -> Result<(), Error> {
+    let (private_jwk, recipient_public_jwk) = p256_pair_json()?;
+    // docs:start encrypt-and-decrypt/reuse-encrypt
+    // The recipient's public key, parsed and checked once (RFC 7517 §4).
+    let recipient = Jwk::from_json(recipient_public_jwk.as_bytes())?;
+    let token = Encryptor::new(ContentEncAlg::A256GCM)
+        .recipient(Recipient::new(KeyMgmtAlg::EcdhEsA256KW, &recipient))
+        .encrypt_compact(b"top secret")?;
+    // ... encrypt more messages to the same `recipient` ...
+    drop(recipient);
+    // docs:end encrypt-and-decrypt/reuse-encrypt
+    let key = Jwk::from_json(private_jwk.as_bytes())?;
+    let policy = DecryptPolicy::new(&[KeyMgmtAlg::EcdhEsA256KW], &[ContentEncAlg::A256GCM])?;
+    assert_eq!(
+        jwe::decrypt_compact(&token, &key, &policy)?.plaintext(),
+        b"top secret"
+    );
+    Ok(())
+}
+
+#[test]
+fn reuse_decrypt() -> Result<(), Error> {
+    let (private_jwk, public_jwk) = p256_pair_json()?;
+    let recipient_public = Jwk::from_json(public_jwk.as_bytes())?;
+    let token = Encryptor::new(ContentEncAlg::A256GCM)
+        .recipient(Recipient::new(KeyMgmtAlg::EcdhEsA256KW, &recipient_public))
+        .encrypt_compact(b"top secret")?;
+    // docs:start encrypt-and-decrypt/reuse-decrypt
+    // Your private key, parsed and checked once; every decryption borrows it.
+    let key = Jwk::from_json(private_jwk.as_bytes())?;
+    let policy = DecryptPolicy::new(&[KeyMgmtAlg::EcdhEsA256KW], &[ContentEncAlg::A256GCM])?;
+    let decrypted = jwe::decrypt_compact(&token, &key, &policy)?;
+    // ... decrypt more tokens with the same `key` ...
+    drop(key); // the private key is wiped when it is dropped
+    // docs:end encrypt-and-decrypt/reuse-decrypt
+    assert_eq!(decrypted.plaintext(), b"top secret");
+    Ok(())
+}

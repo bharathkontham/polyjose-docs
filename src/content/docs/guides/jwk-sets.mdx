@@ -19,6 +19,8 @@ An issuer that signs tokens usually publishes its public keys as a JWK Set ([RFC
 
 Fetching and caching the set is your application's job: polyjose never does any network I/O, and never follows a `jku` or `x5u` header. A typical service fetches the issuer's `jwks_uri` over HTTPS at start-up, keeps the set in memory, refreshes it on a schedule, and passes the cached text to every verify call. When a token names a `kid` that isn't in the cached set, it may refetch the set, rate-limited, so that an attacker can't make it fetch on every request. The sample's set is a local file that stands in for that response.
 
+To verify many tokens against the same cached set, parse it once: `KeySet.fromJwks(jwks)` in JavaScript, Kotlin and Swift. In JavaScript, pass the `KeySet` to `jwtVerifyWithJwks` in place of the set; in Kotlin and Swift, use `jwtVerifyWithKeySet`. In Rust, keep the parsed `JwkSet`. Keys are chosen exactly as below. When you refresh the set, release the old `KeySet` with `dispose()` in JavaScript or `close()` in Kotlin and Swift (see [Sign and verify › Reuse a key](/guides/sign-and-verify/#reuse-a-key)).
+
 You don't need to read the token's header yourself to pick a key. Pass the whole set and let polyjose choose candidates from the protected header, as described below. To read a token's header or claims before verifying it, for example to choose between issuers, see [Validate a JWT › Read a token without verifying it](/guides/validate-jwt/#read-a-token-without-verifying-it).
 
 ## How a key is chosen
