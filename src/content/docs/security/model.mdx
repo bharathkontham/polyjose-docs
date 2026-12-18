@@ -15,7 +15,7 @@ polyjose uses pure-Rust cryptographic primitives from the [RustCrypto](https://g
 
 Pure Rust gives memory safety, not freedom from side channels. How well each primitive resists timing attacks depends on the crate that provides it. [Cryptographic foundations](/security/cryptographic-foundations/) lists every primitive crate and what its maintainers say about it.
 
-**Randomness comes only from the operating system's CSPRNG**, through the `getrandom` crate. That covers content encryption keys, initialization vectors, PBES2 salts, ephemeral ECDH keys, RSA blinding and PSS salts, and generated keys. In the WebAssembly package the source is `crypto.getRandomValues`. If the system generator is unavailable, the operation fails. There is no fallback generator. ECDSA nonces are derived deterministically as in RFC 6979, which RFC 8725 §3.2 recommends for JWT libraries, so the nonce never depends on the random source alone. polyjose also mixes in added randomness as defence in depth.
+**Randomness comes only from the operating system's CSPRNG**, through the `getrandom` crate. That covers content encryption keys, initialization vectors, PBES2 salts, ephemeral ECDH keys, RSA blinding and PSS salts, the per-signature randomness of ML-DSA, and generated keys. In the WebAssembly package the source is `crypto.getRandomValues`. If the system generator is unavailable, the operation fails. There is no fallback generator. ECDSA nonces are derived deterministically as in RFC 6979, which RFC 8725 §3.2 recommends for JWT libraries, so the nonce never depends on the random source alone. polyjose also mixes in added randomness as defence in depth.
 
 ### RSA private-key operations
 
@@ -31,6 +31,16 @@ Two known deviations of `rsa`:
 
 - **The first octet of an OAEP message isn't checked.** RSA-OAEP decryption doesn't check that the first octet of the encoded message is zero (RFC 8017 §7.1.2 step 3.g). In JWE this can't help an attacker: anyone with the public key can already encrypt any content key, the content key is authenticated by the tag, and a failed decryption never says which step failed (RFC 7516 §11.5, [below](#jwe)).
 - **Unbalanced primes are refused.** An RSA private key whose two primes differ in size by more than the half-modulus width fails to import with `InvalidKey`.
+
+### ML-DSA signing
+
+`ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964)) come from the RustCrypto `ml-dsa` crate, which has had no independent audit; [Cryptographic foundations](/security/cryptographic-foundations/) gives its status and the advisories against its release candidates.
+
+- **Signing is hedged.** Every signature takes 32 fresh bytes from the operating system's CSPRNG, which is the default ("hedged") variant of FIPS 204's signing algorithm. RFC 9964 §7 leaves the choice between randomized and deterministic signing to [RFC 9881 §9](https://www.rfc-editor.org/rfc/rfc9881#section-9), which says that randomized signing "is easier to harden against fault and hardware side-channel attacks". A verifier can't tell the two apart. If the generator fails, signing fails with `RandomnessUnavailable` and returns no signature. There is no deterministic mode.
+- **The context is always empty**, and only pure ML-DSA is offered, as RFC 9964 §5 and §7.2 require: no HashML-DSA.
+- **Private keys are checked when imported.** The seed in `priv` must be 32 bytes, and the public key derived from it must equal `pub`; otherwise the key fails with `InvalidKey`. RFC 9964 §7.4 warns that mismatched parameters can lead to private key compromise.
+- **What stays in memory.** A private ML-DSA key holds its 32-byte seed and the expanded signing key built when it was imported, so signing never expands the seed again. Both are wiped when the key is dropped, through `zeroize`, and neither appears in `Debug` output or error messages. A public key holds only its `pub` bytes.
+- **No platform-held ML-DSA keys yet.** CryptoKit and the Android Keystore can hold ML-DSA-65 and ML-DSA-87 keys, but polyjose doesn't use them for ML-DSA: an ML-DSA private key is always a JWK that polyjose holds, as above.
 
 ### Platform keys
 

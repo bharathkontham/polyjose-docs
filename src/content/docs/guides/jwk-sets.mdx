@@ -27,7 +27,7 @@ For the token's `alg`, polyjose takes the keys of the set that can serve it: the
 
 - No candidate fails with `NoMatchingKey`, before any signature is checked.
 - More than 8 candidates also fail with `NoMatchingKey`, so a token without a `kid` can't make polyjose try every key of a large set. Change the limit with `maxKeyCandidates`.
-- Members polyjose doesn't support, such as an unknown `kty` or curve, or members that are invalid, are skipped rather than failing the set ([RFC 7517 §5](https://www.rfc-editor.org/rfc/rfc7517#section-5)).
+- Members polyjose doesn't support, such as an unknown `kty` or curve, or members that are invalid, are skipped rather than failing the set ([RFC 7517 §5](https://www.rfc-editor.org/rfc/rfc7517#section-5)). `AKP` keys for the ML-DSA algorithms are supported, so a set that holds them beside RSA, EC and OKP keys is used whole (see [Post-quantum signatures](/guides/post-quantum-signatures/#verify-against-a-jwk-set)).
 
 <Samples id="jwk-sets/no-matching-key" />
 
