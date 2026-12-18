@@ -85,6 +85,17 @@ polyjose checks AKP keys when they are imported:
 - A private key whose seed doesn't derive its `pub` fails with `InvalidKey`. RFC 9964 §7.4 warns that mismatched parameters can lead to private key compromise.
 - An AKP key whose `alg` isn't one of the three names fails with `UnsupportedAlgorithm`. In a JWK Set, such a member is skipped, like any other key polyjose doesn't support, and the rest of the set still works.
 
+## Reuse a key
+
+ML-DSA keys are large, and importing a private one derives the whole signing key from its seed, so parse each key once and reuse it: `Key.fromJwk(jwk)` in JavaScript, Kotlin and Swift, passed to `jwtSign` and `jwtVerify` in JavaScript and to `jwtSignWithKey` and `jwtVerifyWithKey` in Kotlin and Swift. In Rust, keep the parsed `Jwk`. The key's `alg` binds it to its parameter set, as above.
+
+<Samples id="post-quantum-signatures/reuse-key" />
+
+- **Stack for construction.** `Key.fromJwk` (or `Jwk::from_json` in Rust) with a private ML-DSA key does the import, so it needs the import's free thread stack: about 185, 245 and 345 KiB for ML-DSA-44, ML-DSA-65 and ML-DSA-87 in a release build, and about 320, 415 and 540 KiB in a debug build. A public key needs a few KiB. Build private key objects on a thread with that much stack, and never from untrusted JWK input on a smaller one (see [Security model › ML-DSA signing](/security/model/#ml-dsa-signing)).
+- **The public key is decoded once.** The first verification with a key decodes its `pub` into the form the algorithm works with, and the key keeps it, so later verifications skip that step. That first verification needs up to about 145 KiB of stack in a release build, and the kept form adds about 25, 43 and 74 KB of memory to the key for ML-DSA-44, ML-DSA-65 and ML-DSA-87, held until the key is released.
+- **Keys in a JWK Set are not kept decoded.** A member of a set, or of a `KeySet`, keeps only its `pub` bytes and is decoded at each verification, so a large set never grows by the decoded size of every member. To verify many tokens from one ML-DSA key, use a single key object for it.
+- **Release a signing key** when you are done. That wipes its seed and its expanded signing key; until then, they stay in memory.
+
 ## Interoperability
 
 What follows describes other libraries and platforms as of December 2026.
@@ -99,8 +110,8 @@ An ML-DSA-87 signature is 4,627 bytes, 6,170 characters in base64url, so an ML-D
 
 ## What else to know
 
-- **Keys in memory.** A private ML-DSA key holds its seed and the expanded signing key built when it was imported, and both are wiped when the key is dropped. See [Security model › ML-DSA signing](/security/model/#ml-dsa-signing).
-- **Thread stack.** Importing or generating a private ML-DSA key needs about 185, 245 and 345 KiB of free thread stack for ML-DSA-44, ML-DSA-65 and ML-DSA-87 in a release build, and signing up to about 185 KiB; debug builds need a thread larger than 512 KiB. A private JWK or JWK Set member with `priv` costs the full import before polyjose can reject it, so don't parse untrusted JWK input on a thread with less stack. Verification needs less (up to about 135 KiB) and public keys a few KiB. See [Security model › ML-DSA signing](/security/model/#ml-dsa-signing).
+- **Keys in memory.** A private ML-DSA key holds its seed and the expanded signing key built when it was imported, and both are wiped when the key is dropped or released. A single key also keeps its decoded public key after its first verification ([above](#reuse-a-key)). See [Security model › ML-DSA signing](/security/model/#ml-dsa-signing).
+- **Thread stack.** Importing or generating a private ML-DSA key needs about 185, 245 and 345 KiB of free thread stack for ML-DSA-44, ML-DSA-65 and ML-DSA-87 in a release build, and signing up to about 185 KiB; debug builds need a thread larger than 512 KiB. A private JWK or JWK Set member with `priv` costs the full import before polyjose can reject it, so don't parse untrusted JWK input on a thread with less stack. Verification needs less (up to about 145 KiB) and public keys a few KiB. See [Security model › ML-DSA signing](/security/model/#ml-dsa-signing).
 - **No PEM or DER.** ML-DSA keys exist in polyjose only as JWKs. `jwkToPem` and `jwkToDer` fail with `UnsupportedAlgorithm` for an AKP key, and so does `jwkFromPem` for an ML-DSA key in PEM ([RFC 9881](https://www.rfc-editor.org/rfc/rfc9881) forms). See [Not supported](/security/not-supported/#out-of-scope).
 - **Pure ML-DSA only.** No HashML-DSA, which RFC 9964 §7.2 leaves out, and no context string.
 - **The primitive.** ML-DSA comes from the RustCrypto `ml-dsa` crate, which has had no independent audit. [Cryptographic foundations](/security/cryptographic-foundations/) gives its status and the tests polyjose runs against it.

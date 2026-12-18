@@ -246,3 +246,36 @@ fn sizes_hedged_signing_and_no_pem() -> Result<(), Error> {
     }
     Ok(())
 }
+
+#[test]
+fn reuse_key() -> Result<(), Error> {
+    let generated = keys::generate_for(SigningAlg::MlDsa65)?;
+    let private_jwk = generated.to_json();
+    let public_jwk = generated
+        .to_public()
+        .expect("an AKP key has a public half")
+        .to_json();
+    drop(generated);
+    let claims = claims();
+    // docs:start post-quantum-signatures/reuse-key
+    // Parse each key once. Importing the private key expands its seed, the costly step.
+    let signer = Jwk::from_json(private_jwk.as_bytes())?;
+    let verifier = Jwk::from_json(public_jwk.as_bytes())?;
+
+    let token = jwt::sign(&claims, &IssueOptions::new(SigningAlg::MlDsa65), &signer)?;
+
+    let algs = [SigningAlg::MlDsa65];
+    let policy = Policy::new(&SystemClock, &algs)?
+        .issuer(ISSUER)
+        .audience(AUDIENCE);
+    // The first verification decodes the public key and keeps it; later ones reuse it.
+    let verified = jwt::verify(&token, Keys::One(&verifier), &policy)?;
+    drop(signer); // wipes the seed and the expanded signing key
+    // docs:end post-quantum-signatures/reuse-key
+    assert_eq!(verified.alg, SigningAlg::MlDsa65);
+    assert_eq!(verified.claims.sub.as_deref(), Some("user-123"));
+    // A second verification with the same key gives the same result.
+    let again = jwt::verify(&token, Keys::One(&verifier), &policy)?;
+    assert_eq!(again.claims.sub.as_deref(), Some("user-123"));
+    Ok(())
+}

@@ -19,6 +19,7 @@ import {
   jwkGenerateForAlg,
   jwkGenerateOkp,
   jwkToPublic,
+  Key,
   PolyjoseError,
 } from '@polyjose/node';
 import { fixtureJwk } from './lib/fixtures.mjs';
@@ -262,4 +263,66 @@ test('every decryption failure is DecryptionFailed', async () => {
     jweDecryptCompact(parts.join('.'), sharedKey, { allowedAlgs: ['A256KW'], allowedEnc: ['A256GCM'] }),
     (err) => err instanceof PolyjoseError && err.code === 'DecryptionFailed',
   );
+});
+
+/** The PolyjoseError code `promise` rejects with; fails the test if it resolves. */
+async function codeOf(promise) {
+  try {
+    await promise;
+  } catch (err) {
+    if (err instanceof PolyjoseError) return err.code;
+    throw err;
+  }
+  assert.fail('expected a PolyjoseError');
+}
+
+test('reuse a recipient key for encryption: Key.fromJwk once, release with using', async () => {
+  const recipientPrivateJwk = await jwkGenerateEc('P-256');
+  const recipientPublicJwk = await jwkToPublic(recipientPrivateJwk);
+  let token;
+  let released;
+  {
+    // docs:start encrypt-and-decrypt/reuse-encrypt
+    // The recipient's public key, parsed and checked once (RFC 7517 §4).
+    using recipient = await Key.fromJwk(recipientPublicJwk);
+    token = await jweEncryptCompact(new TextEncoder().encode('top secret'), {
+      enc: 'A256GCM',
+      recipients: [{ alg: 'ECDH-ES+A256KW', key: recipient }], // exactly one recipient
+    });
+    // ... encrypt more messages to the same recipient; leaving the block disposes of it ...
+    // docs:end encrypt-and-decrypt/reuse-encrypt
+    released = recipient;
+  }
+  const decrypted = await jweDecryptCompact(token, recipientPrivateJwk, {
+    allowedAlgs: ['ECDH-ES+A256KW'],
+    allowedEnc: ['A256GCM'],
+  });
+  assert.equal(decoder.decode(decrypted.plaintext), 'top secret');
+  assert.equal(protectedHeaderOf(token).alg, 'ECDH-ES+A256KW');
+  const again = jweEncryptCompact(encoder.encode('x'), {
+    enc: 'A256GCM',
+    recipients: [{ alg: 'ECDH-ES+A256KW', key: released }],
+  });
+  assert.equal(await codeOf(again), 'InvalidKey');
+});
+
+test('reuse a private key for decryption: Key.fromJwk once, release with dispose()', async () => {
+  const privateJwk = await jwkGenerateEc('P-256');
+  const token = await jweEncryptCompact(encoder.encode('top secret'), {
+    enc: 'A256GCM',
+    recipients: [{ alg: 'ECDH-ES+A256KW', key: await jwkToPublic(privateJwk) }],
+  });
+  // docs:start encrypt-and-decrypt/reuse-decrypt
+  // Your private key, parsed and checked once.
+  const key = await Key.fromJwk(privateJwk);
+  const decrypted = await jweDecryptCompact(token, key, {
+    allowedAlgs: ['ECDH-ES+A256KW'],
+    allowedEnc: ['A256GCM'],
+  });
+  // ... decrypt more tokens with the same key ...
+  key.dispose(); // wipes the key now; garbage collection would free it at no predictable time
+  // docs:end encrypt-and-decrypt/reuse-decrypt
+  assert.equal(decoder.decode(decrypted.plaintext), 'top secret');
+  const options = { allowedAlgs: ['ECDH-ES+A256KW'], allowedEnc: ['A256GCM'] };
+  assert.equal(await codeOf(jweDecryptCompact(token, key, options)), 'InvalidKey');
 });

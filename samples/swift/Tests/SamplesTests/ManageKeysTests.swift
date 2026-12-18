@@ -151,4 +151,34 @@ final class ManageKeysTests: XCTestCase {
         XCTAssertGreaterThan(length, 0)
         XCTAssertTrue(der.allSatisfy { $0 == 0 }, "every byte is zero after the wipe")
     }
+
+    func testKeyObject() throws {
+        // The fixture P-256 key with "alg": "ES256" and "kid": "signing-2026" added.
+        var object = try jsonObject(try fixtureJwk("p256"))
+        object["alg"] = "ES256"
+        object["kid"] = "signing-2026"
+        let privateJwk = try jsonText(object)
+        // docs:start manage-keys/key-object
+        let key = try Key.fromJwk(jwk: privateJwk)
+        let kty = try key.kty()  // "EC"
+        let crv = try key.crv()  // "P-256"
+        let alg = try key.alg()  // "ES256", the one algorithm it serves
+        let kid = try key.kid()  // "signing-2026"
+        let isPrivate = try key.isPrivate()  // true
+        let publicJwk = try key.publicJwk()  // JSON text, no "d"
+        let thumbprint = try key.thumbprint(hash: nil)  // RFC 7638, SHA-256 unless you name another hash
+        // No member returns private key material, and printing the key shows none.
+        key.close()
+        // docs:end manage-keys/key-object
+        XCTAssertEqual(kty, "EC")
+        XCTAssertEqual(crv, "P-256")
+        XCTAssertEqual(alg, "ES256")
+        XCTAssertEqual(kid, "signing-2026")
+        XCTAssertTrue(isPrivate)
+        XCTAssertNil(try jsonObject(publicJwk)["d"])
+        XCTAssertEqual(thumbprint, try jwkThumbprint(jwk: try fixturePublicJwk("p256")))
+        let d = try XCTUnwrap(object["d"] as? String)
+        XCTAssertFalse(String(describing: key).contains(d))
+        XCTAssertEqual(try errorCode { _ = try key.kty() }, "InvalidKey")
+    }
 }

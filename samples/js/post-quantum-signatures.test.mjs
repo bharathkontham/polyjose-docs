@@ -30,6 +30,7 @@ import {
   jwtSign,
   jwtVerify,
   jwtVerifyWithJwks,
+  Key,
   PolyjoseError,
 } from '@polyjose/node';
 import { fixturePublicJwk } from './lib/fixtures.mjs';
@@ -226,4 +227,43 @@ test('interop: polyjose and jose verify each other\'s ML-DSA JWTs', async () => 
     const reSigned = await jwtSign(claims(), { ...josePrivateJwk, alg }, { alg });
     await jose.jwtVerify(reSigned, publicKey, { algorithms: [alg], issuer: ISSUER, audience: AUDIENCE });
   }
+});
+
+test('reuse ML-DSA-65 keys: parse once, sign and verify, release', async () => {
+  const privateJwk = await jwkGenerateForAlg('ML-DSA-65');
+  const publicJwk = await jwkToPublic(privateJwk);
+  let releasedSigner;
+  let releasedVerifier;
+  {
+    // docs:start post-quantum-signatures/reuse-key
+    // Parse each key once. Importing the private key expands its seed, the costly step.
+    using signer = await Key.fromJwk(privateJwk);
+    using verifier = await Key.fromJwk(publicJwk);
+
+    const token = await jwtSign(
+      { iss: 'https://issuer.example', sub: 'user-123', aud: 'https://api.example', exp: Math.floor(Date.now() / 1000) + 300 },
+      signer,
+      { alg: 'ML-DSA-65' },
+    );
+    // The first verification decodes the public key and keeps it; later ones reuse it.
+    const verified = await jwtVerify(token, verifier, {
+      allowedAlgs: ['ML-DSA-65'],
+      issuers: ['https://issuer.example'],
+      audiences: ['https://api.example'],
+    });
+    // Leaving the block disposes of both keys; the signer's seed and signing key are wiped.
+    // docs:end post-quantum-signatures/reuse-key
+    assert.equal(verified.alg, 'ML-DSA-65');
+    assert.equal(verified.claims.sub, 'user-123');
+    assert.equal(octets(signatureOf(token)), 3309, 'RFC 9964 §5 Table 1');
+    assert.equal(signer.kty(), 'AKP');
+    assert.equal(signer.alg(), 'ML-DSA-65');
+    assert.equal(verifier.isPrivate(), false);
+    const again = await jwtVerify(token, verifier, { allowedAlgs: ['ML-DSA-65'], issuers: [ISSUER], audiences: [AUDIENCE] });
+    assert.equal(again.claims.sub, 'user-123');
+    releasedSigner = signer;
+    releasedVerifier = verifier;
+  }
+  assert.equal(await codeOf(jwtSign(claims(), releasedSigner, { alg: 'ML-DSA-65' })), 'InvalidKey');
+  assert.throws(() => releasedVerifier.alg(), (err) => err instanceof PolyjoseError && err.code === 'InvalidKey');
 });

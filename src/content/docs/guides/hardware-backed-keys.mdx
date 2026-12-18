@@ -101,7 +101,7 @@ A dash means polyjose doesn't create that key in StrongBox. Below the listed lev
 
 ## Create a key and find it again
 
-Create the key once, under a tag (Apple) or an alias (Android) of your choice, and register its public JWK wherever tokens are verified or encrypted. `publicJwk()` returns it as JSON text. On later launches, open the key by the same name. Each key is bound to one algorithm: a signing algorithm, `RSA-OAEP-256`, or `ECDH-ES`, which also covers the three `ECDH-ES+A*KW` forms; your decrypt allow-list picks among them.
+Create the key once, under a tag (Apple) or an alias (Android) of your choice, and register its public JWK wherever tokens are verified or encrypted. `publicJwk()` returns it as JSON text. On later launches, open the key by the same name. Each key is bound to one algorithm: a signing algorithm, `RSA-OAEP-256`, or `ECDH-ES`, which also covers the three `ECDH-ES+A*KW` forms; your decrypt allow-list picks among them. To verify or encrypt with the public JWK many times in your app, parse it once into a key object with `Key.fromJwk(key.publicJwk())` (see [Manage keys › Reuse a key](/guides/manage-keys/#reuse-a-key)); the private key stays with the platform.
 
 <Tabs syncKey="platform">
 <TabItem label="Kotlin">
