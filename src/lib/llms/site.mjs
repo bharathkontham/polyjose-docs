@@ -29,6 +29,7 @@ export const SIDEBAR = Object.freeze([
       'guides/secure-key-storage',
       'guides/hardware-backed-keys',
       'guides/jwk-sets',
+      'guides/post-quantum-signatures',
       'guides/migrate',
       'guides/migrate/panva-jose',
       'guides/migrate/jsonwebtoken',

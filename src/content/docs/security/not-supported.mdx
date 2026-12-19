@@ -3,7 +3,7 @@ title: What polyjose does not support
 description: Algorithms and features polyjose leaves out on purpose, why each one is excluded, and what to use instead.
 ---
 
-This page describes polyjose 0.5.1.
+This page describes polyjose 0.6.0.
 
 polyjose leaves some algorithms and features out on purpose. Each section below says what is excluded, why, and what to use instead.
 
@@ -64,17 +64,21 @@ It conforms as follows:
 
 ## Out of scope
 
-**Not in 0.5.1:**
+**Not in 0.6.0:**
 
 - **Ed448 and X448.** The pure-Rust implementations are not yet stable releases. Use `Ed25519` and `X25519`.
 - **X.509 certificate chain validation.** The `x5c` and `x5u` members are carried as data. polyjose never validates a certificate chain, and never uses one to pick a key. Validate certificates with your platform's X.509 tools, then pass polyjose the public key you trust.
 - **HPKE**-based JOSE algorithms.
+- **ML-DSA keys in PEM, DER or X.509 form** ([RFC 9881](https://www.rfc-editor.org/rfc/rfc9881)). polyjose signs and verifies `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` with `AKP` JWKs only; importing or exporting an ML-DSA key as PEM or DER fails with `UnsupportedAlgorithm`. Expanded ML-DSA private keys aren't accepted in any form ([RFC 9964 §4](https://www.rfc-editor.org/rfc/rfc9964#section-4)).
+- **HashML-DSA and ML-DSA context strings.** RFC 9964 leaves HashML-DSA out (§7.2) and requires an empty context (§5).
+- **ML-DSA keys held by a platform key store.** The Secure Enclave and the Android Keystore can hold ML-DSA-65 and ML-DSA-87 keys, but polyjose's platform keys don't serve the ML-DSA algorithms yet.
+- **SLH-DSA, FN-DSA and composite signatures.**
 - **COSE** (CBOR Object Signing and Encryption).
 
 ## Java
 
-**Not supported in 0.5.1:** a Java-friendly API. The Android and JVM package is designed for Kotlin.
+**Not supported in 0.6.0:** a Java-friendly API. The Android and JVM package is designed for Kotlin.
 
-**Why:** the package's API uses Kotlin features that Java can't use directly. Members that take Kotlin unsigned integers (`UInt`) get mangled names when seen from Java, and Kotlin default arguments don't exist in Java, so every argument has to be passed. Java code can call the package, but it's awkward in 0.5.1.
+**Why:** the package's API uses Kotlin features that Java can't use directly. Members that take Kotlin unsigned integers (`UInt`) get mangled names when seen from Java, and Kotlin default arguments don't exist in Java, so every argument has to be passed. Java code can call the package, but it's awkward in 0.6.0.
 
 **Instead:** call polyjose from Kotlin. See [Android and JVM (Kotlin)](/start/android/).

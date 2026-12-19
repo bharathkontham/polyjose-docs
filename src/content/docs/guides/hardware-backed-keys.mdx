@@ -8,7 +8,7 @@ sidebar:
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 import Sample from '../../../components/samples/Sample.astro';
 
-This page describes polyjose 0.5.1.
+This page describes polyjose 0.6.0.
 
 In Swift and Kotlin, polyjose can sign and decrypt with a private key that the operating system holds: a Secure Enclave or Keychain key on Apple platforms, an Android Keystore or StrongBox key on Android. Your app creates the key under a name, finds it again on later launches, and passes it to polyjose instead of a JWK. polyjose asks the platform for one private-key step at a time and never sees the private key. It ships two such keys, `AppleKey` in Swift and `AndroidKeystoreKey` in Kotlin, and an interface, `PlatformKey`, for any other key holder.
 
@@ -101,7 +101,7 @@ A dash means polyjose doesn't create that key in StrongBox. Below the listed lev
 
 ## Create a key and find it again
 
-Create the key once, under a tag (Apple) or an alias (Android) of your choice, and register its public JWK wherever tokens are verified or encrypted. `publicJwk()` returns it as JSON text. On later launches, open the key by the same name. Each key is bound to one algorithm: a signing algorithm, `RSA-OAEP-256`, or `ECDH-ES`, which also covers the three `ECDH-ES+A*KW` forms; your decrypt allow-list picks among them.
+Create the key once, under a tag (Apple) or an alias (Android) of your choice, and register its public JWK wherever tokens are verified or encrypted. `publicJwk()` returns it as JSON text. On later launches, open the key by the same name. Each key is bound to one algorithm: a signing algorithm, `RSA-OAEP-256`, or `ECDH-ES`, which also covers the three `ECDH-ES+A*KW` forms; your decrypt allow-list picks among them. To verify or encrypt with the public JWK many times in your app, parse it once into a key object with `Key.fromJwk(key.publicJwk())` (see [Manage keys › Reuse a key](/guides/manage-keys/#reuse-a-key)); the private key stays with the platform.
 
 <Tabs syncKey="platform">
 <TabItem label="Kotlin">

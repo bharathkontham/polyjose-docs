@@ -32,7 +32,7 @@ polyjose's Kotlin library comes in two artifacts with the same API, in the packa
 
 - **A Kotlin 2.4 compiler or newer.** The jar is compiled with Kotlin 2.4, and an older Kotlin compiler can't read its classes.
 - **JNA** comes in as a dependency of both artifacts.
-- **Java works, but is awkward.** The functions are Kotlin top-level functions, so Java sees them as static methods of `dev.polyjose.Polyjose_ffiKt`, and sizes are Kotlin unsigned types. Kotlin is the supported language.
+- **Java works, but is awkward.** The functions are Kotlin top-level functions, so Java sees them as static methods of `dev.polyjose.Polyjose_ffiKt` (the key-object functions, such as `jwsSignCompactWithKey`, as static methods of `dev.polyjose.PolyjoseKeys`), and sizes are Kotlin unsigned types. Kotlin is the supported language.
 
 ## Sign your first token
 
