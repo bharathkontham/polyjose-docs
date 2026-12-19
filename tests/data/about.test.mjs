@@ -384,7 +384,7 @@ describe('Reference › API reference', () => {
 		assert.match(text, /\/api\/js\//);
 		assert.match(text, /@polyjose\/node/);
 		assert.match(text, /@polyjose\/wasm/);
-		assert.match(text, /0\.5\.1 release \(commit d607da2\)/, 'says which source the reference was generated from');
+		assert.match(text, /0\.6\.0 release \(commit 08233f9\)/, 'says which source the reference was generated from');
 		const js = links.filter((l) => l.href.startsWith('/api/js'));
 		assert.deepEqual(js.map((l) => l.href), ['/api/js/index.html'], 'one link, to the generated index page');
 		assert.ok(existsSync(`${dist}api/js/index.html`), 'npm run build generates dist/api/js/index.html');

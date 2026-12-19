@@ -120,3 +120,15 @@ Private keys, secret `oct` keys, decrypted plaintext and verified payloads are s
 <Samples id="manage-keys/wipe" />
 
 JavaScript results are plain objects, so printing one prints its secret bytes. The Kotlin and Swift records hide their secret fields when printed, and Rust's `Debug` output never shows key material. Strings can't be wiped on any platform: a JWK held as JSON text stays in memory until the runtime reuses it. [Security model › Secrets in memory](/security/model/#secrets-in-memory) explains what polyjose wipes and what it can't. To keep a key across app launches on Android, iOS or the web, see [Store keys securely](/guides/secure-key-storage/), or, in Kotlin and Swift, let the platform hold it: [Hardware-backed keys](/guides/hardware-backed-keys/). To publish several public keys at once, see [JWK Sets](/guides/jwk-sets/).
+
+## Example apps
+
+The [polyjose example apps](https://github.com/bharathkontham/polyjose-examples) have one example file for [reusing a key](#reuse-a-key) in each app, which you can copy into your project on its own. It parses a key once with `Key.fromJwk`, signs and verifies with it, verifies against a `KeySet`, and releases each object when it is done.
+
+- **Node.js:** [`reuse-key-object.mjs`](https://github.com/bharathkontham/polyjose-examples/blob/main/node/examples/reuse-key-object.mjs), described in [the app's README](https://github.com/bharathkontham/polyjose-examples/blob/main/node/README.md#reuse-a-key-object)
+- **TypeScript (Node.js):** [`reuse-key-object.ts`](https://github.com/bharathkontham/polyjose-examples/blob/main/node-ts/examples/reuse-key-object.ts), described in [the app's README](https://github.com/bharathkontham/polyjose-examples/blob/main/node-ts/README.md#reuse-a-key-object)
+- **Web:** [`reuse-key-object.mjs`](https://github.com/bharathkontham/polyjose-examples/blob/main/web/examples/reuse-key-object.mjs), described in [the app's README](https://github.com/bharathkontham/polyjose-examples/blob/main/web/README.md#reuse-a-key-object)
+- **iOS:** [`ReuseKeyObject.swift`](https://github.com/bharathkontham/polyjose-examples/blob/main/ios/PolyjoseExamples/Examples/ReuseKeyObject.swift), described in [the app's README](https://github.com/bharathkontham/polyjose-examples/blob/main/ios/README.md#reuse-a-key-object)
+- **Android:** [`ReuseKeyObject.kt`](https://github.com/bharathkontham/polyjose-examples/blob/main/android/src/main/kotlin/dev/polyjose/examples/ReuseKeyObject.kt), described in [the app's README](https://github.com/bharathkontham/polyjose-examples/blob/main/android/README.md#reuse-a-key-object)
+
+For ML-DSA keys, see the example files listed in [Post-quantum signatures › Example apps](/guides/post-quantum-signatures/#example-apps).

@@ -20,6 +20,7 @@
   "lang": "en",
   "treatWarningsAsErrors": true,
   "intentionallyNotExported": [
-    "api/js/facade/api.d.ts:PolyjoseError"
+    "api/js/facade/api.d.ts:PolyjoseError",
+    "api/js/facade/api.d.ts:JweEncryptToKeyOptions"
   ]
 }
