@@ -39,7 +39,7 @@ Two known deviations of `rsa`:
 - **Signing is hedged.** Every signature takes 32 fresh bytes from the operating system's CSPRNG, which is the default ("hedged") variant of FIPS 204's signing algorithm. RFC 9964 §7 refers implementers to [RFC 9881 §9](https://www.rfc-editor.org/rfc/rfc9881#section-9) for guidance on randomized and deterministic signing, which says that randomized signing "is easier to harden against fault and hardware side-channel attacks". A verifier can't tell the two apart. If the generator fails, signing fails with `RandomnessUnavailable` and returns no signature. There is no deterministic mode.
 - **The context is always empty**, and only pure ML-DSA is offered, as RFC 9964 §5 and §7.2 require: no HashML-DSA.
 - **Private keys are checked when imported.** The seed in `priv` must be 32 bytes, and the public key derived from it must equal `pub`; otherwise the key fails with `InvalidKey`. RFC 9964 §7.4 warns that mismatched parameters can lead to private key compromise.
-- **What stays in memory.** A private ML-DSA key holds its 32-byte seed and the expanded signing key built when it was imported, so signing never expands the seed again. Both are wiped when the key is dropped, through `zeroize`, and neither appears in `Debug` output or error messages. A public key holds only its `pub` bytes.
+- **What stays in memory.** A private ML-DSA key holds its 32-byte seed and the expanded signing key built when it was imported, so signing never expands the seed again. Both are wiped when the key is dropped, through `zeroize`, and neither appears in `Debug` output or error messages. A key, public or private, also keeps its decoded public key after its first verification, so later verifications don't decode `pub` again ([Key objects](#key-objects)). That form is public and isn't wiped. A member of a JWK Set keeps only its `pub` bytes.
 - **No platform-held ML-DSA keys yet.** CryptoKit and the Android Keystore can hold ML-DSA-65 and ML-DSA-87 keys, but polyjose doesn't use them for ML-DSA: an ML-DSA private key is always a JWK that polyjose holds, as above.
 
 **Thread stack.** Importing or generating a private ML-DSA key, and signing, use large temporaries on the stack, and polyjose overwrites that stack as soon as each step returns, so that no copy of the secret is left there. In a release build these steps need this much free stack below the caller, measured on 64-bit Arm macOS (WebAssembly needs about the same or less):
@@ -57,11 +57,12 @@ Two known deviations of `rsa`:
 	<tbody>
 		<tr><th scope="row">Private-key import (a JWK, or a JWK Set member, with <code>priv</code>), key generation</th><td>about 185 KiB</td><td>about 245 KiB</td><td>about 345 KiB</td></tr>
 		<tr><th scope="row">Signing</th><td>about 120 KiB</td><td>about 150 KiB</td><td>about 185 KiB</td></tr>
-		<tr><th scope="row">Verification</th><td>about 100 KiB</td><td>about 110 KiB</td><td>about 135 KiB</td></tr>
+		<tr><th scope="row">Verification</th><td>about 105 KiB</td><td>about 115 KiB</td><td>about 145 KiB</td></tr>
 	</tbody>
 </table>
 
 - **512 KiB threads.** In a release build, ML-DSA-87 runs on a 512 KiB thread, the default size of Apple's secondary threads; polyjose's Kotlin (JVM and Android) and Swift (`Thread` and `Task`) tests check this.
+- **How much stack is wiped** was measured for the build profile of the prebuilt packages (npm, Maven, Swift): release with link-time optimization and one codegen unit, and size optimization for the WebAssembly module. A Rust project that builds polyjose with Cargo's default release profile overwrites the stack with a smaller margin above what these steps use, and a build at `opt-level = 1` hasn't been measured.
 - **Debug builds need more.** Unoptimized code takes about 320, 415 and 540 KiB for ML-DSA-44, ML-DSA-65 and ML-DSA-87, so run debug builds on threads larger than 512 KiB.
 - **Untrusted JWK input.** A private JWK, or a JWK Set member, that carries `priv` is expanded, and the stack wiped, before its public key can be compared with `pub` and the key rejected (RFC 9964 §7.4). A forged key from an untrusted source therefore costs the full import figure above: don't parse untrusted JWK input on a thread with less stack than that.
 - **Verification and public keys** hold no secret and wipe nothing: importing a public key needs a few KiB, and verifying needs the figures in the table.
@@ -158,6 +159,61 @@ polyjose never fetches a JWK Set itself. You fetch the issuer's set and pass it 
   This clears that buffer only, not copies made earlier by your code or the runtime.
 - **The Kotlin and Swift bindings leave copies in Rust memory.** Their generated interface layer passes values through buffers that it frees without overwriting. It leaves one un-wiped copy in Rust heap memory per secret byte argument, per secret field inside a record argument (such as the key in a `JwsSigner`), and per returned secret string. A returned secret byte array (a payload, plaintext or DER key) leaves at least two. That includes `JwsVerified.payload` and `JwsUnverified.payload`. A string passed as an argument on its own leaves none. The generated Kotlin and Swift code also copies secrets through temporary buffers of its own that it doesn't wipe. The Node.js and Web packages don't leave the Rust-side copies.
 - **Printed records hide their secrets.** In Kotlin and Swift, printing a record that holds a secret, such as `JwsSigner` and `JweRecipient` with their key, or `JwsVerified` and `JwsUnverified` with their payload, shows only the secret's length: `<redacted, 120 bytes>` in Kotlin, and `<redacted, 120 chars>` for a string or `<redacted, 32 bytes>` for bytes in Swift. That covers `toString` (Kotlin) and `description` (Swift). Reading the field still gives you the secret, so never log a field such as a signer's `key`. JWT claims are not treated as secret, and print in full.
+
+## Key objects
+
+A key object is a key that polyjose parsed and checked once, to be passed to many operations: `Key` and `KeySet` in JavaScript, Kotlin and Swift (from `Key.fromJwk` and `KeySet.fromJwks`), and a parsed `Jwk` or `JwkSet` in Rust. It runs every check that the same JWK passed as text runs, at construction instead of at each call, and the operations apply the same allow-lists, key binding and error codes to it ([RFC 8725 §3.1](https://www.rfc-editor.org/rfc/rfc8725#section-3.1)). An `alg` given at construction binds the key to that one algorithm. A key object never adds an algorithm to an allow-list, and `none` stays refused.
+
+### What a key object holds
+
+It holds the parsed key, and for a private key the work that signing would otherwise repeat:
+
+- **Ed25519 and ECDSA** private keys (P-256, P-384, P-521, secp256k1) keep their signing key, built at import.
+- **ML-DSA** private keys keep their 32-byte seed and the expanded signing key: about 43, 68 and 108 KB for ML-DSA-44, ML-DSA-65 and ML-DSA-87. A public ML-DSA key holds its `pub` bytes, 1.7, 2.4 and 3.0 KB.
+- **ML-DSA** keys, public or private, also keep their decoded public key from their first verification on, which adds about 25, 43 and 74 KB. Members of a JWK Set or `KeySet` don't: they are decoded at each verification and keep only their bytes.
+- **RSA** private keys and the ECDH private keys of JWE (P-256, P-384, P-521, X25519) are rebuilt from the stored members at each operation, and that copy lasts only as long as the operation.
+
+Every secret it holds is wiped when the key is released and no running operation still uses it, through `zeroize` and the primitive crates' own wiping. No member returns private key material: a key object gives its public JWK, its thumbprint, its bound algorithm, `kid`, key type and curve, and whether it holds a secret. Printing it shows no secret, and in JavaScript `JSON.stringify` gives `{}`.
+
+### Lifetime and release
+
+<table tabindex="0">
+	<caption>Releasing a key object</caption>
+	<thead>
+		<tr>
+			<th scope="col">Platform</th>
+			<th scope="col">Release now</th>
+			<th scope="col">If you never release it</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr><th scope="row">Rust</th><td>Drop the <code>Jwk</code> (it goes out of scope, or <code>drop(key)</code>)</td><td>It is dropped, and wiped, when its owner goes out of scope</td></tr>
+		<tr><th scope="row">Node.js and Web</th><td><code>dispose()</code>, or a <code>using</code> declaration</td><td>Garbage collection frees it, at no predictable time, if at all</td></tr>
+		<tr><th scope="row">Kotlin (Android, JVM)</th><td><code>close()</code>, or <code>use &#123;&#125;</code></td><td>The garbage collector frees it, at no predictable time</td></tr>
+		<tr><th scope="row">Swift</th><td><code>close()</code></td><td><code>deinit</code> frees it when the last reference goes</td></tr>
+	</tbody>
+</table>
+
+**Explicit release is the only timely wipe on the JVM and in JS.** Release a key object that holds a secret as soon as you no longer need it.
+
+- **Release is idempotent.** A second `dispose()` or `close()` does nothing.
+- **Running operations finish.** An operation that is already running when you release the key keeps it until it returns, and the secret is wiped then.
+- **Use after release fails cleanly.** Every member, and every operation given the key, fails with `InvalidKey`. It never crashes.
+- **Threads.** A key object is immutable, so one object may be used from several threads, coroutines, Swift tasks or concurrent JavaScript calls at once.
+
+### Copies of the secret
+
+The JWK you pass to `Key.fromJwk` is your runtime's string or object, which polyjose can't wipe (see [Secrets in memory](#secrets-in-memory)). polyjose copies the secret into its own memory once, at construction, instead of at every call. In Kotlin and Swift, constructing a key object from an `oct`, P-256 or ML-DSA-44 private JWK, signing, verifying or decrypting with it, and releasing it leave no unwiped copy of the key's secret in Rust memory, the same as passing JWK text; this was measured on macOS with the JVM and with Swift. The payload and plaintext that the operations return leave the copies that [Secrets in memory](#secrets-in-memory) describes, as with JWK text.
+
+In Kotlin, `Key`, `KeySet` and the `…WithKey` functions are written over generated classes and functions named `KeyHandle`, `KeySetHandle` and `…WithKeyHandle`. They are internal: don't call them. Closing a `KeyHandle` and then passing it to a `…WithKeyHandle` function uses freed memory, a defect of the generated code that the public `Key` API never reaches.
+
+### Thread stack
+
+Building a key object does what importing the same JWK does, so it needs the same free thread stack: for a private ML-DSA key, the import figures under [ML-DSA signing](#ml-dsa-signing), up to about 345 KiB for ML-DSA-87 in a release build. An operation with a key object needs no more stack than the same operation with JWK text. In release builds, polyjose's tests build an ML-DSA-87 key object, sign with it and verify twice on a 512 KiB thread, on the JVM, Android, macOS and the iOS Simulator.
+
+### Key objects and platform keys
+
+In Kotlin and Swift, a key that the operating system holds is a `PlatformKey` ([Platform keys](#platform-keys)), never a `Key`, and its private key never becomes one. Its public half can: `Key.fromJwk(platformKey.publicJwk())` gives a reusable key object for verifying its signatures and encrypting to it. The Node.js and Web packages have no platform keys.
 
 ## Errors
 

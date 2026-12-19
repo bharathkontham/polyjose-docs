@@ -21,6 +21,7 @@ import {
   jwkToDer,
   jwkToPem,
   jwkToPublic,
+  Key,
   PolyjoseError,
 } from '@polyjose/node';
 import { fixtureJwk, fixturePublicJwk } from './lib/fixtures.mjs';
@@ -191,4 +192,34 @@ test('wipe returned secret bytes', async () => {
   // docs:end manage-keys/wipe
   assert.ok(der.length > 0);
   assert.ok(der.every((b) => b === 0));
+});
+
+test('a key object returns public data only', async () => {
+  // The fixture P-256 key with "alg": "ES256" and "kid": "signing-2026" added.
+  const privateJwk = { ...fixtureJwk('p256'), alg: 'ES256', kid: 'signing-2026' };
+  let released;
+  {
+    // docs:start manage-keys/key-object
+    using key = await Key.fromJwk(privateJwk);
+    const kty = key.kty(); // "EC"
+    const crv = key.crv(); // "P-256"
+    const alg = key.alg(); // "ES256", the one algorithm it serves
+    const kid = key.kid(); // "signing-2026"
+    const isPrivate = key.isPrivate(); // true
+    const publicJwk = await key.publicJwk(); // no "d"
+    const thumbprint = await key.thumbprint(); // RFC 7638, SHA-256 unless you name another hash
+    // No member returns private key material, and JSON.stringify(key) is "{}".
+    // docs:end manage-keys/key-object
+    assert.equal(kty, 'EC');
+    assert.equal(crv, 'P-256');
+    assert.equal(alg, 'ES256');
+    assert.equal(kid, 'signing-2026');
+    assert.equal(isPrivate, true);
+    assert.equal(publicJwk.d, undefined);
+    assert.deepEqual(publicJwk, await jwkToPublic(privateJwk));
+    assert.equal(thumbprint, await jwkThumbprint(fixturePublicJwk('p256')));
+    assert.equal(JSON.stringify(key), '{}');
+    released = key;
+  }
+  assert.throws(() => released.kty(), (err) => err instanceof PolyjoseError && err.code === 'InvalidKey');
 });

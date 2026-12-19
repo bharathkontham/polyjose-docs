@@ -96,6 +96,20 @@ A JWK Thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)) is a hash 
 
 Thumbprint public keys. The thumbprint of an `oct` key is a fast, unsalted hash of the secret, so never publish it or use it as a `kid`, and above all not for a password.
 
+## Reuse a key
+
+The operations take keys as JWKs and parse them on each call. A key you use many times can be parsed once into a key object: `Key.fromJwk(jwk)` in JavaScript, Kotlin and Swift, with every check that importing the JWK runs, so a key that an operation would refuse is refused here, with the same error code. Pass the object to the operations in place of the JWK ([Sign and verify › Reuse a key](/guides/sign-and-verify/#reuse-a-key), [Encrypt and decrypt › Reuse a key](/guides/encrypt-and-decrypt/#reuse-a-key)). In Rust, a parsed `Jwk` is that object already.
+
+A key object holds its key inside polyjose and returns public data only: its type, curve, bound algorithm, `kid`, whether it holds a secret, its public JWK and its thumbprint. In JavaScript, `kty()`, `crv()`, `alg()`, `kid()` and `isPrivate()` return at once, and `publicJwk()` and `thumbprint()` return Promises, like the operations.
+
+<Samples id="manage-keys/key-object" />
+
+- **No member returns private key material.** There is no way to export the private JWK from a key object, so keep the JWK where you keep your other secrets if you need it again. Printing a key object shows no key member, and in JavaScript `JSON.stringify` gives `{}`.
+- **`alg()`** is the key's JWK `alg`, or the algorithm given to `Key.fromJwk(jwk, alg)`, which must agree with it. A key with neither serves every algorithm its type allows.
+- **An `oct` key has no public half**, so its `publicJwk()` fails with `UnsupportedAlgorithm`. As with `jwkThumbprint`, never publish the thumbprint of an `oct` key.
+- **Release it** when you are done: `dispose()` or `using` in JavaScript, `close()` or `use {}` in Kotlin, `close()` in Swift. A key object may be used from several threads or concurrent calls at once.
+- **Platform keys stay separate.** In Kotlin and Swift, a key that the platform holds is a `PlatformKey`, not a `Key` ([Hardware-backed keys](/guides/hardware-backed-keys/)). To verify or encrypt with its public half many times, make a key object of it: `Key.fromJwk(platformKey.publicJwk())`.
+
 ## Handle secrets
 
 Private keys, secret `oct` keys, decrypted plaintext and verified payloads are secrets. On every platform:

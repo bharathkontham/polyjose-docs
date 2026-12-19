@@ -230,4 +230,52 @@ class EncryptAndDecryptTest {
         // docs:end encrypt-and-decrypt/decryption-failed
         assertEquals("DecryptionFailed", code)
     }
+
+    @Test
+    fun reuseEncrypt() {
+        val recipientPrivateJwk = jwkGenerateEc("P-256")
+        val recipientPublicJwk = jwkToPublic(recipientPrivateJwk)
+        // docs:start encrypt-and-decrypt/reuse-encrypt
+        // The recipient's public key, parsed and checked once (RFC 7517 §4).
+        val token = Key.fromJwk(recipientPublicJwk).use { recipient ->
+            jweEncryptCompactWithKey(
+                plaintext = "top secret".toByteArray(),
+                key = recipient,
+                alg = "ECDH-ES+A256KW",
+                options = JweEncryptWithKeyOptions(enc = "A256GCM"),
+            )
+            // ... encrypt more messages to the same recipient ...
+        }
+        // docs:end encrypt-and-decrypt/reuse-encrypt
+        val decrypted = jweDecryptCompact(
+            token,
+            recipientPrivateJwk,
+            JweDecryptOptions(allowedAlgs = listOf("ECDH-ES+A256KW"), allowedEnc = listOf("A256GCM")),
+        )
+        assertEquals("top secret", decrypted.plaintext.decodeToString())
+        assertEquals("ECDH-ES+A256KW", JSONObject(decrypted.header).getString("alg"))
+    }
+
+    @Test
+    fun reuseDecrypt() {
+        val privateJwk = jwkGenerateEc("P-256")
+        val token = jweEncryptCompact(
+            "top secret".toByteArray(),
+            JweEncryptOptions(enc = "A256GCM", recipients = listOf(JweRecipient(alg = "ECDH-ES+A256KW", key = jwkToPublic(privateJwk)))),
+        )
+        // docs:start encrypt-and-decrypt/reuse-decrypt
+        // Your private key, parsed and checked once.
+        val key = Key.fromJwk(privateJwk)
+        val decrypted = jweDecryptCompactWithKey(
+            token,
+            key,
+            JweDecryptOptions(allowedAlgs = listOf("ECDH-ES+A256KW"), allowedEnc = listOf("A256GCM")),
+        )
+        // ... decrypt more tokens with the same key ...
+        key.close() // wipes the key now; the garbage collector would free it at no predictable time
+        // docs:end encrypt-and-decrypt/reuse-decrypt
+        assertEquals("top secret", decrypted.plaintext.decodeToString())
+        val options = JweDecryptOptions(allowedAlgs = listOf("ECDH-ES+A256KW"), allowedEnc = listOf("A256GCM"))
+        assertEquals("InvalidKey", errorCodeOf { jweDecryptCompactWithKey(token, key, options) })
+    }
 }

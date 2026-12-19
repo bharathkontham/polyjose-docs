@@ -79,3 +79,21 @@ A wrong key, a modified ciphertext or tag, a bad wrapped key and a PBES2 count a
 <Samples id="encrypt-and-decrypt/decryption-failed" />
 
 Problems found before any key is used still have their own codes: a malformed token, or an `alg` or `enc` outside your allow-lists (`AlgorithmNotAllowed`). See [Errors](/concepts/errors/) and [Security model › JWE](/security/model/#jwe). To encrypt a signed JWT, see [nested JWTs](/guides/validate-jwt/#nested-jwts-sign-then-encrypt).
+
+## Reuse a key
+
+Every sample above passes the key as a JWK, which polyjose parses and checks on each call. When you encrypt to the same recipient, or decrypt with the same key, many times, parse the key once into a key object with `Key.fromJwk(jwk)` and pass that instead. Each call then skips the JWK parse and the key checks, and the options, the allow-lists and the error codes stay the same.
+
+- **JavaScript:** `jweEncryptCompact` accepts a `Key` as the `key` of its recipient when `recipients` holds exactly one entry, and `jweDecryptCompact` and `jweDecryptJson` accept a `Key` as their `key`.
+- **Kotlin and Swift:** `jweEncryptCompactWithKey` takes the key and the key management `alg` as arguments, and the other options in a `JweEncryptWithKeyOptions`. `jweDecryptCompactWithKey` and `jweDecryptJsonWithKey` take the same `JweDecryptOptions` as `jweDecryptCompact`.
+- **Rust:** a parsed `Jwk` is already a reusable key. Parse it once with `Jwk::from_json` and borrow it in every call.
+
+Encrypting with several recipients, or to the JSON serialization, still takes JWK text.
+
+<Samples id="encrypt-and-decrypt/reuse-encrypt" />
+
+Reuse matters most for a private key: parsing one also checks that its private and public parts belong together, and a key object does that once. Release it when you are done: that wipes its secret.
+
+<Samples id="encrypt-and-decrypt/reuse-decrypt" />
+
+After release, every call given the key fails with `InvalidKey`. Without an explicit release, the garbage collector frees the key in JavaScript and on the JVM at some later time, Swift frees it on `deinit`, and Rust wipes it on drop. See [Security model › Key objects](/security/model/#key-objects). To decrypt a nested JWT with key objects, use `jwtDecryptNested` in JavaScript, or `jwtDecryptNestedWithKey` and `jwtDecryptNestedWithKeySet` in Kotlin and Swift.

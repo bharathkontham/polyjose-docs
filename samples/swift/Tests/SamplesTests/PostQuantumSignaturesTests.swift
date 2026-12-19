@@ -176,4 +176,33 @@ final class PostQuantumSignaturesTests: XCTestCase {
             options: JwtVerifyOptions(allowedAlgs: ["ML-DSA-65"], issuers: [issuer], audiences: [audience]))
         XCTAssertEqual(verified.keyIndex, 2)
     }
+
+    func testReuseKey() throws {
+        let privateJwk = try jwkGenerateForAlg(alg: "ML-DSA-65")
+        let publicJwk = try jwkToPublic(jwk: privateJwk)
+        let claims = claims()
+        // docs:start post-quantum-signatures/reuse-key
+        // Parse each key once. Importing the private key expands its seed, the costly step.
+        let signer = try Key.fromJwk(jwk: privateJwk)
+        let verifier = try Key.fromJwk(jwk: publicJwk)
+
+        let token = try jwtSignWithKey(claims: claims, key: signer, options: JwtSignOptions(alg: "ML-DSA-65"))
+        // The first verification decodes the public key and keeps it; later ones reuse it.
+        let verified = try jwtVerifyWithKey(
+            token: token,
+            key: verifier,
+            options: JwtVerifyOptions(
+                allowedAlgs: ["ML-DSA-65"], issuers: ["https://issuer.example"], audiences: ["https://api.example"])
+        )
+        signer.close()  // wipes the seed and the expanded signing key
+        verifier.close()
+        // docs:end post-quantum-signatures/reuse-key
+        XCTAssertEqual(verified.alg, "ML-DSA-65")
+        XCTAssertEqual(try jsonObject(verified.claims)["sub"] as? String, subject)
+        XCTAssertEqual(try octets(token.components(separatedBy: ".")[2]), 3309, "RFC 9964 §5 Table 1")
+        let options = JwtSignOptions(alg: "ML-DSA-65")
+        XCTAssertEqual(
+            try errorCode { _ = try jwtSignWithKey(claims: claims, key: signer, options: options) }, "InvalidKey")
+        XCTAssertEqual(try errorCode { _ = try verifier.alg() }, "InvalidKey")
+    }
 }

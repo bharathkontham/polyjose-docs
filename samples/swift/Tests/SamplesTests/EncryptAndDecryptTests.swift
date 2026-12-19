@@ -237,4 +237,54 @@ final class EncryptAndDecryptTests: XCTestCase {
         // docs:end encrypt-and-decrypt/decryption-failed
         XCTAssertEqual(code, "DecryptionFailed")
     }
+
+    func testReuseEncrypt() throws {
+        let recipientPrivateJwk = try jwkGenerateEc(crv: "P-256")
+        let recipientPublicJwk = try jwkToPublic(jwk: recipientPrivateJwk)
+        // docs:start encrypt-and-decrypt/reuse-encrypt
+        // The recipient's public key, parsed and checked once (RFC 7517 §4).
+        let recipient = try Key.fromJwk(jwk: recipientPublicJwk)
+        let token = try jweEncryptCompactWithKey(
+            plaintext: Data("top secret".utf8),
+            key: recipient,
+            alg: "ECDH-ES+A256KW",
+            options: JweEncryptWithKeyOptions(enc: "A256GCM")
+        )
+        // ... encrypt more messages to the same recipient ...
+        recipient.close()
+        // docs:end encrypt-and-decrypt/reuse-encrypt
+        let decrypted = try jweDecryptCompact(
+            token: token,
+            key: recipientPrivateJwk,
+            options: JweDecryptOptions(allowedAlgs: ["ECDH-ES+A256KW"], allowedEnc: ["A256GCM"])
+        )
+        XCTAssertEqual(String(decoding: decrypted.plaintext, as: UTF8.self), "top secret")
+        XCTAssertEqual(try jsonObject(decrypted.header)["alg"] as? String, "ECDH-ES+A256KW")
+    }
+
+    func testReuseDecrypt() throws {
+        let privateJwk = try jwkGenerateEc(crv: "P-256")
+        let token = try jweEncryptCompact(
+            plaintext: Data("top secret".utf8),
+            options: JweEncryptOptions(
+                enc: "A256GCM",
+                recipients: [JweRecipient(alg: "ECDH-ES+A256KW", key: try jwkToPublic(jwk: privateJwk))]
+            )
+        )
+        // docs:start encrypt-and-decrypt/reuse-decrypt
+        // Your private key, parsed and checked once.
+        let key = try Key.fromJwk(jwk: privateJwk)
+        let decrypted = try jweDecryptCompactWithKey(
+            token: token,
+            key: key,
+            options: JweDecryptOptions(allowedAlgs: ["ECDH-ES+A256KW"], allowedEnc: ["A256GCM"])
+        )
+        // ... decrypt more tokens with the same key ...
+        key.close()  // wipes the key now; without close(), deinit frees it when the last reference goes
+        // docs:end encrypt-and-decrypt/reuse-decrypt
+        XCTAssertEqual(String(decoding: decrypted.plaintext, as: UTF8.self), "top secret")
+        let options = JweDecryptOptions(allowedAlgs: ["ECDH-ES+A256KW"], allowedEnc: ["A256GCM"])
+        XCTAssertEqual(
+            try errorCode { _ = try jweDecryptCompactWithKey(token: token, key: key, options: options) }, "InvalidKey")
+    }
 }

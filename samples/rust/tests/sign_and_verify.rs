@@ -12,7 +12,7 @@ use polyjose::Error;
 use polyjose::header::Header;
 use polyjose::json::{self, Value};
 use polyjose::jwa::SigningAlg;
-use polyjose::jwk::{KeyAlg, KeyType};
+use polyjose::jwk::{Jwk, KeyAlg, KeyType};
 use polyjose::jws::{self, ProtectedHeader, SignOptions, Signer, VerifyOptions};
 use polyjose::keys;
 use polyjose::util::{b64url_decode, b64url_encode};
@@ -360,5 +360,48 @@ fn read_header() -> Result<(), Error> {
     let kid = verified.protected.as_ref().and_then(|h| h.kid.as_deref());
     // docs:end sign-and-verify/read-header
     assert_eq!(kid, Some("key-1"));
+    Ok(())
+}
+
+#[test]
+fn reuse_sign() -> Result<(), Error> {
+    let private_jwk = fixture_jwk("p256").to_json();
+    // docs:start sign-and-verify/reuse-sign
+    // Parse and check the key once (RFC 7517 §4); every call borrows it.
+    let key = Jwk::from_json(private_jwk.as_bytes())?;
+    let mut header = Header::new();
+    header.alg = Some("ES256".into());
+    let protected = ProtectedHeader::new(header)?;
+
+    let options = SignOptions::new();
+    let mut tokens = Vec::new();
+    for message in ["first", "second", "third"] {
+        let token = jws::sign_compact(&protected, message.as_bytes(), &key, &options)?;
+        tokens.push(token);
+    }
+    drop(key); // the private key is wiped when it is dropped
+    // docs:end sign-and-verify/reuse-sign
+    let allowed = [SigningAlg::ES256];
+    let public_key = fixture_public_jwk("p256");
+    for (token, message) in tokens.iter().zip(["first", "second", "third"]) {
+        let verified = jws::verify_compact(token, &public_key, &VerifyOptions::new(&allowed)?)?;
+        assert_eq!(&verified.payload[..], message.as_bytes());
+    }
+    Ok(())
+}
+
+#[test]
+fn reuse_verify() -> Result<(), Error> {
+    let public_jwk = fixture_public_jwk("p256").to_json();
+    let token = es256_token()?;
+    // docs:start sign-and-verify/reuse-verify
+    // A public key, parsed once and kept for as long as you verify with it.
+    let key = Jwk::from_json(public_jwk.as_bytes())?;
+    let allowed = [SigningAlg::ES256];
+    let verified = jws::verify_compact(&token, &key, &VerifyOptions::new(&allowed)?)?;
+    // ... verify more tokens with the same `key` ...
+    drop(key);
+    // docs:end sign-and-verify/reuse-verify
+    assert_eq!(&verified.payload[..], b"hello");
     Ok(())
 }

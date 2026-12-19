@@ -86,3 +86,21 @@ Read the protected header from the verified result, never from the token before 
 <Samples id="sign-and-verify/read-header" />
 
 A header's `kid`, `jwk`, `jku`, `x5u` or `x5c` never chooses the key: polyjose always verifies with the key you pass. To pick a key by `kid` from an issuer's set, see [JWK Sets](/guides/jwk-sets/). For signed JSON Web Tokens with claims, see [Validate a JWT](/guides/validate-jwt/).
+
+## Reuse a key
+
+Every sample above passes the key as a JWK, which polyjose parses and checks on each call. When you sign or verify many tokens with one key, parse it once into a key object and pass that instead: `Key.fromJwk(jwk)` in JavaScript, Kotlin and Swift. Each call then skips the JWK parse and the key checks. Everything else stays the same: the options, the allow-list and the error codes.
+
+- **JavaScript:** every function that takes a `key` also accepts a `Key`.
+- **Kotlin and Swift:** use `jwsSignCompactWithKey`, `jwsVerifyCompactWithKey` and `jwsVerifyJsonWithKey`, next to the functions that take JWK text. For JWTs, use `jwtSignWithKey` and `jwtVerifyWithKey`.
+- **Rust:** a parsed `Jwk` is already a reusable key. Parse it once with `Jwk::from_json` and borrow it in every call.
+
+`Key.fromJwk(jwk, "ES256")` (`alg = "ES256"` in Kotlin, `alg: "ES256"` in Swift) also binds the key to that one algorithm, and any other algorithm fails with `KeyAlgorithmMismatch` ([RFC 7517 §4.4](https://www.rfc-editor.org/rfc/rfc7517#section-4.4)). Release a key you no longer need: that wipes its secret.
+
+<Samples id="sign-and-verify/reuse-sign" />
+
+A verification key is reused the same way. The allow-list still decides which algorithms are accepted: a key object never adds one ([RFC 8725 §3.1](https://www.rfc-editor.org/rfc/rfc8725#section-3.1)).
+
+<Samples id="sign-and-verify/reuse-verify" />
+
+After release, every member and every call given the key fails with `InvalidKey`. A call that is already running finishes first. Without an explicit release, the garbage collector frees the key in JavaScript and on the JVM at some later time, Swift frees it on `deinit`, and Rust wipes it on drop. [Security model › Key objects](/security/model/#key-objects) explains what a key object holds and when it is wiped. To verify against an issuer's JWK Set, `KeySet.fromJwks` parses the set once in the same way (see [JWK Sets](/guides/jwk-sets/)).

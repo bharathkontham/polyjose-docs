@@ -162,4 +162,31 @@ class ManageKeysTest {
         assertTrue(length > 0)
         assertTrue(der.all { it == 0.toByte() }, "every byte is zero after the wipe")
     }
+
+    @Test
+    fun keyObject() {
+        // The fixture P-256 key with "alg": "ES256" and "kid": "signing-2026" added.
+        val privateJwk = JSONObject(fixtureJwk("p256")).put("alg", "ES256").put("kid", "signing-2026").toString()
+        // docs:start manage-keys/key-object
+        val key = Key.fromJwk(privateJwk)
+        val kty = key.kty() // "EC"
+        val crv = key.crv() // "P-256"
+        val alg = key.alg() // "ES256", the one algorithm it serves
+        val kid = key.kid() // "signing-2026"
+        val isPrivate = key.isPrivate() // true
+        val publicJwk = key.publicJwk() // JSON text, no "d"
+        val thumbprint = key.thumbprint() // RFC 7638, SHA-256 unless you name another hash
+        // No member returns private key material, and toString() shows none.
+        key.close()
+        // docs:end manage-keys/key-object
+        assertEquals("EC", kty)
+        assertEquals("P-256", crv)
+        assertEquals("ES256", alg)
+        assertEquals("signing-2026", kid)
+        assertTrue(isPrivate)
+        assertFalse(JSONObject(publicJwk).has("d"))
+        assertEquals(jwkThumbprint(fixturePublicJwk("p256")), thumbprint)
+        assertFalse(key.toString().contains(JSONObject(privateJwk).getString("d")))
+        assertEquals("InvalidKey", errorCodeOf { key.kty() })
+    }
 }

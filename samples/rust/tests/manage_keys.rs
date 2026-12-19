@@ -240,3 +240,30 @@ fn wipe() -> Result<(), Error> {
     );
     Ok(())
 }
+
+#[test]
+fn key_object() -> Result<(), Error> {
+    // The fixture P-256 key with "alg": "ES256" and "kid": "signing-2026" added.
+    let mut object = fixture_jwk("p256").to_object();
+    object.insert("alg", "ES256");
+    object.insert("kid", "signing-2026");
+    let private_jwk = Jwk::from_object(&object)?.to_json();
+    // docs:start manage-keys/key-object
+    // A parsed `Jwk` is the reusable key in Rust: parse it once, then read it.
+    let key = Jwk::from_json(private_jwk.as_bytes())?;
+    let kty = key.key_type().as_str(); // "EC"
+    let alg = key.alg().map(|alg| alg.as_str()); // Some("ES256")
+    let kid = key.kid(); // Some("signing-2026")
+    let is_private = !key.is_public(); // true
+    let public_key = key.to_public().expect("an EC key has a public half"); // no "d"
+    let thumbprint = key.thumbprint_sha256(); // RFC 7638, the same for both halves
+    // docs:end manage-keys/key-object
+    assert_eq!(kty, "EC");
+    assert_eq!(alg, Some("ES256"));
+    assert_eq!(kid, Some("signing-2026"));
+    assert!(is_private);
+    assert_eq!(member(&public_key, "d"), None);
+    assert_eq!(thumbprint, public_key.thumbprint_sha256());
+    drop(key);
+    Ok(())
+}

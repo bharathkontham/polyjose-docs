@@ -258,4 +258,53 @@ class SignAndVerifyTest {
         // docs:end sign-and-verify/read-header
         assertEquals("key-1", kid)
     }
+
+    @Test
+    fun reuseSign() {
+        val privateJwk = fixtureJwk("p256")
+        // docs:start sign-and-verify/reuse-sign
+        // Parse and check the key once, bound to ES256 (RFC 7517 §4.4).
+        val tokens = Key.fromJwk(privateJwk, alg = "ES256").use { key ->
+            listOf("first", "second", "third").map { message ->
+                jwsSignCompactWithKey(
+                    payload = message.toByteArray(),
+                    key = key,
+                    options = JwsSignOptions(protectedHeader = """{"alg":"ES256"}"""),
+                )
+            }
+        } // use {} closes the key, which wipes it
+        // docs:end sign-and-verify/reuse-sign
+        val verify = JwsVerifyOptions(allowedAlgs = listOf("ES256"))
+        tokens.zip(listOf("first", "second", "third")).forEach { (token, message) ->
+            assertEquals(message, jwsVerifyCompact(token, fixturePublicJwk("p256"), verify).payload.decodeToString())
+        }
+        // A closed key throws InvalidKey; a key bound to ES256 refuses ES384.
+        val closed = Key.fromJwk(privateJwk, alg = "ES256").also { it.close() }
+        val es256 = JwsSignOptions(protectedHeader = """{"alg":"ES256"}""")
+        assertEquals("InvalidKey", errorCodeOf { jwsSignCompactWithKey("x".toByteArray(), closed, es256) })
+        Key.fromJwk(privateJwk, alg = "ES256").use { key ->
+            val es384 = JwsSignOptions(protectedHeader = """{"alg":"ES384"}""")
+            assertEquals("KeyAlgorithmMismatch", errorCodeOf { jwsSignCompactWithKey("x".toByteArray(), key, es384) })
+        }
+    }
+
+    @Test
+    fun reuseVerify() {
+        val publicJwk = fixturePublicJwk("p256")
+        val token = es256Token()
+        // docs:start sign-and-verify/reuse-verify
+        // A public key, parsed once and kept for as long as you verify with it.
+        val key = Key.fromJwk(publicJwk)
+        val verified = jwsVerifyCompactWithKey(token, key, JwsVerifyOptions(allowedAlgs = listOf("ES256")))
+        // ... verify more tokens with the same key ...
+        key.close()
+        // docs:end sign-and-verify/reuse-verify
+        assertEquals("hello", verified.payload.decodeToString())
+        val options = JwsVerifyOptions(allowedAlgs = listOf("ES256"))
+        assertEquals("InvalidKey", errorCodeOf { jwsVerifyCompactWithKey(token, key, options) })
+        Key.fromJwk(publicJwk).use { other ->
+            val es384 = JwsVerifyOptions(allowedAlgs = listOf("ES384"))
+            assertEquals("AlgorithmNotAllowed", errorCodeOf { jwsVerifyCompactWithKey(token, other, es384) })
+        }
+    }
 }

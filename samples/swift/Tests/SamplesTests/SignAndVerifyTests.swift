@@ -265,4 +265,65 @@ final class SignAndVerifyTests: XCTestCase {
         // docs:end sign-and-verify/read-header
         XCTAssertEqual(header.kid, "key-1")
     }
+
+    func testReuseSign() throws {
+        let privateJwk = try fixtureJwk("p256")
+        let tokens: [String]
+        let released: Key
+        do {
+            // docs:start sign-and-verify/reuse-sign
+            // Parse and check the key once, bound to ES256 (RFC 7517 §4.4).
+            let key = try Key.fromJwk(jwk: privateJwk, alg: "ES256")
+            defer { key.close() }  // wipes the key now; without close(), deinit frees it later
+
+            tokens = try ["first", "second", "third"].map { message in
+                try jwsSignCompactWithKey(
+                    payload: Data(message.utf8),
+                    key: key,
+                    options: JwsSignOptions(protectedHeader: #"{"alg":"ES256"}"#)
+                )
+            }
+            // docs:end sign-and-verify/reuse-sign
+            released = key
+        }
+        let verify = JwsVerifyOptions(allowedAlgs: ["ES256"])
+        for (token, message) in zip(tokens, ["first", "second", "third"]) {
+            let verified = try jwsVerifyCompact(token: token, key: try fixturePublicJwk("p256"), options: verify)
+            XCTAssertEqual(String(decoding: verified.payload, as: UTF8.self), message)
+        }
+        // A closed key throws InvalidKey; a key bound to ES256 refuses ES384.
+        let es256 = JwsSignOptions(protectedHeader: #"{"alg":"ES256"}"#)
+        XCTAssertEqual(
+            try errorCode { _ = try jwsSignCompactWithKey(payload: Data("x".utf8), key: released, options: es256) },
+            "InvalidKey")
+        let bound = try Key.fromJwk(jwk: privateJwk, alg: "ES256")
+        let es384 = JwsSignOptions(protectedHeader: #"{"alg":"ES384"}"#)
+        XCTAssertEqual(
+            try errorCode { _ = try jwsSignCompactWithKey(payload: Data("x".utf8), key: bound, options: es384) },
+            "KeyAlgorithmMismatch")
+        bound.close()
+    }
+
+    func testReuseVerify() throws {
+        let publicJwk = try fixturePublicJwk("p256")
+        let token = try es256Token()
+        // docs:start sign-and-verify/reuse-verify
+        // A public key, parsed once and kept for as long as you verify with it.
+        let key = try Key.fromJwk(jwk: publicJwk)
+        let verified = try jwsVerifyCompactWithKey(
+            token: token, key: key, options: JwsVerifyOptions(allowedAlgs: ["ES256"]))
+        // ... verify more tokens with the same key ...
+        key.close()  // or let deinit free it when the last reference goes
+        // docs:end sign-and-verify/reuse-verify
+        XCTAssertEqual(String(decoding: verified.payload, as: UTF8.self), "hello")
+        let es256 = JwsVerifyOptions(allowedAlgs: ["ES256"])
+        XCTAssertEqual(
+            try errorCode { _ = try jwsVerifyCompactWithKey(token: token, key: key, options: es256) }, "InvalidKey")
+        let other = try Key.fromJwk(jwk: publicJwk)
+        let es384 = JwsVerifyOptions(allowedAlgs: ["ES384"])
+        XCTAssertEqual(
+            try errorCode { _ = try jwsVerifyCompactWithKey(token: token, key: other, options: es384) },
+            "AlgorithmNotAllowed")
+        other.close()
+    }
 }

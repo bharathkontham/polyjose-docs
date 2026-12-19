@@ -17,6 +17,7 @@ import {
   jwsSignGeneral,
   jwsVerifyCompact,
   jwsVerifyJson,
+  Key,
   PolyjoseError,
 } from '@polyjose/node';
 import { fixtureJwk, fixturePublicJwk } from './lib/fixtures.mjs';
@@ -298,4 +299,59 @@ test('read the protected header after verification', async () => {
   // docs:end sign-and-verify/read-header
   assert.equal(kid, 'key-1');
   assert.equal(await codeOf(jwsVerifyCompact(token, fixturePublicJwk('ed25519'), { allowedAlgs: ['ES256'] })), 'KeyAlgorithmMismatch');
+});
+
+test('reuse a signing key: Key.fromJwk once, sign many, release with using', async () => {
+  const privateJwk = fixtureJwk('p256');
+  let released;
+  {
+    // docs:start sign-and-verify/reuse-sign
+    // Parse and check the key once, bound to ES256 (RFC 7517 §4.4).
+    using key = await Key.fromJwk(privateJwk, 'ES256');
+
+    const tokens = [];
+    for (const message of ['first', 'second', 'third']) {
+      tokens.push(await jwsSignCompact(new TextEncoder().encode(message), key, {
+        protectedHeader: { alg: 'ES256' },
+      }));
+    }
+    // Leaving the block calls key.dispose(), which wipes the key.
+    // docs:end sign-and-verify/reuse-sign
+    assert.equal(tokens.length, 3);
+    for (const [i, token] of tokens.entries()) {
+      const verified = await jwsVerifyCompact(token, fixturePublicJwk('p256'), { allowedAlgs: ['ES256'] });
+      assert.equal(decoder.decode(verified.payload), ['first', 'second', 'third'][i]);
+    }
+    released = key;
+  }
+  // After release every use rejects with InvalidKey.
+  const options = { protectedHeader: { alg: 'ES256' } };
+  assert.equal(await codeOf(jwsSignCompact(encoder.encode('x'), released, options)), 'InvalidKey');
+  // The key is bound to ES256: another algorithm is refused.
+  await boundKeyRefusesOtherAlg();
+});
+
+/** A key bound to ES256 refuses to sign ES384 (RFC 7517 §4.4). */
+async function boundKeyRefusesOtherAlg() {
+  using key = await Key.fromJwk(fixtureJwk('p256'), 'ES256');
+  const options = { protectedHeader: { alg: 'ES384' } };
+  assert.equal(await codeOf(jwsSignCompact(encoder.encode('x'), key, options)), 'KeyAlgorithmMismatch');
+}
+
+test('reuse a verification key: Key.fromJwk once, release with dispose()', async () => {
+  const publicJwk = fixturePublicJwk('p256');
+  const token = await es256Token();
+  // docs:start sign-and-verify/reuse-verify
+  // A public key, parsed once and kept for as long as you verify with it.
+  const key = await Key.fromJwk(publicJwk);
+  const verified = await jwsVerifyCompact(token, key, { allowedAlgs: ['ES256'] });
+  // ... verify more tokens with the same key ...
+  key.dispose();
+  // docs:end sign-and-verify/reuse-verify
+  assert.equal(decoder.decode(verified.payload), 'hello');
+  // The allow-list still decides: the key adds no algorithm to it (RFC 8725 §3.1).
+  const other = await Key.fromJwk(publicJwk);
+  assert.equal(await codeOf(jwsVerifyCompact(token, other, { allowedAlgs: ['ES384'] })), 'AlgorithmNotAllowed');
+  other.dispose();
+  assert.equal(await codeOf(jwsVerifyCompact(token, key, { allowedAlgs: ['ES256'] })), 'InvalidKey');
 });
