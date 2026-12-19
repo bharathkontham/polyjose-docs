@@ -115,3 +115,15 @@ An ML-DSA-87 signature is 4,627 bytes, 6,170 characters in base64url, so an ML-D
 - **No PEM or DER.** ML-DSA keys exist in polyjose only as JWKs. `jwkToPem` and `jwkToDer` fail with `UnsupportedAlgorithm` for an AKP key, and so does `jwkFromPem` for an ML-DSA key in PEM ([RFC 9881](https://www.rfc-editor.org/rfc/rfc9881) forms). See [Not supported](/security/not-supported/#out-of-scope).
 - **Pure ML-DSA only.** No HashML-DSA, which RFC 9964 §7.2 leaves out, and no context string.
 - **The primitive.** ML-DSA comes from the RustCrypto `ml-dsa` crate, which has had no independent audit. [Cryptographic foundations](/security/cryptographic-foundations/) gives its status and the tests polyjose runs against it.
+
+## Example apps
+
+The [polyjose example apps](https://github.com/bharathkontham/polyjose-examples) have one example file for this guide in each app, which you can copy into your project on its own. It generates an ML-DSA key, signs a JWT and verifies it with an explicit allow-list. Its header says what this page says: the RustCrypto `ml-dsa` crate has had no independent audit, and ML-DSA tokens are large. On iOS and Android, the example runs its ML-DSA calls on a thread with enough stack ([What else to know](#what-else-to-know)).
+
+- **Node.js:** [`sign-verify-mldsa.mjs`](https://github.com/bharathkontham/polyjose-examples/blob/main/node/examples/sign-verify-mldsa.mjs), described in [the app's README](https://github.com/bharathkontham/polyjose-examples/blob/main/node/README.md#sign-and-verify-with-ml-dsa-post-quantum)
+- **TypeScript (Node.js):** [`sign-verify-mldsa.ts`](https://github.com/bharathkontham/polyjose-examples/blob/main/node-ts/examples/sign-verify-mldsa.ts), described in [the app's README](https://github.com/bharathkontham/polyjose-examples/blob/main/node-ts/README.md#sign-and-verify-with-ml-dsa-post-quantum)
+- **Web:** [`sign-verify-mldsa.mjs`](https://github.com/bharathkontham/polyjose-examples/blob/main/web/examples/sign-verify-mldsa.mjs), described in [the app's README](https://github.com/bharathkontham/polyjose-examples/blob/main/web/README.md#sign-and-verify-with-ml-dsa-post-quantum)
+- **iOS:** [`SignVerifyMlDsa.swift`](https://github.com/bharathkontham/polyjose-examples/blob/main/ios/PolyjoseExamples/Examples/SignVerifyMlDsa.swift), described in [the app's README](https://github.com/bharathkontham/polyjose-examples/blob/main/ios/README.md#sign-and-verify-with-ml-dsa-post-quantum)
+- **Android:** [`SignVerifyMlDsa.kt`](https://github.com/bharathkontham/polyjose-examples/blob/main/android/src/main/kotlin/dev/polyjose/examples/SignVerifyMlDsa.kt), described in [the app's README](https://github.com/bharathkontham/polyjose-examples/blob/main/android/README.md#sign-and-verify-with-ml-dsa-post-quantum)
+
+The [NestJS example app](https://github.com/bharathkontham/polyjose-examples/tree/main/nestjs) can switch its tokens to ML-DSA, as [its README](https://github.com/bharathkontham/polyjose-examples/blob/main/nestjs/README.md) explains, and the playground of the [Next.js example app](https://github.com/bharathkontham/polyjose-examples/tree/main/nextjs) offers ML-DSA.
