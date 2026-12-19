@@ -51,6 +51,10 @@ polyjose uses `rsa` to sign and verify RS256, RS384, RS512, PS256, PS384 and PS5
 
 polyjose calls only the crate's blinded private-key operations. [Security model › RSA private-key operations](/security/model/#rsa-private-key-operations) gives the timing evidence and the two places where `rsa` differs from RFC 8017. RSA key generation and multi-prime keys are not offered; [RSA key generation and multi-prime keys](/security/not-supported/#rsa-key-generation-and-multi-prime-keys) explains why and what to use instead.
 
+## ML-DSA signatures
+
+polyjose uses `ml-dsa` to sign and verify the post-quantum `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` signatures of [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964). It has had no independent audit, as its README says. The advisories in its row affected only versions before 0.1.0 (pre-releases and release candidates), not the release polyjose uses. polyjose checks it against the Wycheproof, RFC 9964 and NIST ACVP key-generation vectors, and against a second implementation (the `fips204` crate, a test-only dependency). [Security model › ML-DSA signing](/security/model/#ml-dsa-signing) describes how polyjose signs with it and what it keeps in memory.
+
 ## No SHA-1 and no RSA1_5
 
 polyjose has no SHA-1 anywhere. So there is no `RSA-OAEP`, which RFC 7518 defines with SHA-1: use `RSA-OAEP-256` or `ECDH-ES` instead. The `sha1` crate is not a dependency, which is why it has no row in the table above. There is also no `RSA1_5`. See [SHA-1](/security/not-supported/#sha-1) and [`RSA1_5`](/security/not-supported/#rsa1_5) for the reasons.

@@ -18,7 +18,7 @@ const byCrate = new Map(primitives.map((p) => [p.crate, p]));
 
 const RUSTCRYPTO = [
   'aes', 'aes-gcm', 'aes-kw', 'cbc', 'hmac', 'sha2', 'pbkdf2', 'p256', 'p384', 'p521',
-  'k256', 'ecdsa', 'elliptic-curve', 'rsa', 'crypto-bigint', 'zeroize',
+  'k256', 'ecdsa', 'elliptic-curve', 'rsa', 'crypto-bigint', 'zeroize', 'ml-dsa',
 ];
 const DALEK = ['curve25519-dalek', 'ed25519-dalek', 'x25519-dalek', 'subtle'];
 const RUST_RANDOM = ['getrandom'];
@@ -40,10 +40,16 @@ const LOCKED = {
   'elliptic-curve': '0.14.3', rsa: '0.10.0', 'crypto-bigint': '0.7.11', zeroize: '1.9.1',
   'curve25519-dalek': '5.1.0', 'ed25519-dalek': '3.0.0', 'x25519-dalek': '3.0.0', subtle: '2.6.1',
   getrandom: '0.4.3',
+  // ml-dsa is new in the next release: its version in the Cargo.lock of the polyjose commit in
+  // samples/pins, where every other version above is unchanged.
+  'ml-dsa': '0.1.3',
 };
 
 const STATUSES = ['audited', 'partial', 'none-found'];
 const NONE_FOUND_NOTE = 'No public independent audit found';
+// An advisory's affected range is a fixed fact, not a locked version, so the ml-dsa note and the
+// page's ML-DSA section may name it: its advisories affected only versions before 0.1.0.
+const ADVISORY_RANGE = 'affected only versions before 0.1.0 (pre-releases and release candidates)';
 
 const nonEmptyString = (v) => typeof v === 'string' && v.trim().length > 0;
 
@@ -133,7 +139,15 @@ test('a reviewed crate names the reviewer, the year and a link to the report', (
         assert.equal(key in p.audit, false, `${p.crate}: none-found must not carry audit.${key}`);
       }
       assert.ok(p.audit.note.startsWith(NONE_FOUND_NOTE), `${p.crate}: note must start "${NONE_FOUND_NOTE}"`);
-      assert.match(p.audit.note, /widely deployed/, `${p.crate}: note must say the crate is widely deployed`);
+      if (p.crate === 'ml-dsa') {
+        // Not widely deployed yet: the note gives the README's warning and the advisories instead.
+        assert.match(p.audit.note, /README warns that it has had none/, 'ml-dsa: the README warning');
+        assert.match(p.audit.note, /RUSTSEC-2025-0144\b[\s\S]*affected only versions before 0\.1\.0 \(pre-releases and release candidates\)/, 'ml-dsa: the advisories hit only versions before 0.1.0');
+        assert.match(p.purpose, /\bsponge-cursor\b/, 'ml-dsa: sponge-cursor is named among the crates beneath it');
+        assert.doesNotMatch(p.audit.note, /widely deployed/, 'ml-dsa: not claimed to be widely deployed');
+      } else {
+        assert.match(p.audit.note, /widely deployed/, `${p.crate}: note must say the crate is widely deployed`);
+      }
     } else {
       for (const key of ['by', 'year', 'report']) {
         assert.ok(key in p.audit, `${p.crate}: a reviewed crate needs audit.${key}`);
@@ -289,7 +303,7 @@ test('rsa: Include Security, 2019, one minor finding, predates Marvin, the first
 test('each crate carries its exact Cargo.lock version, and no other field names a version', () => {
   assert.deepEqual(Object.keys(LOCKED).sort(), [...ALL].sort());
   for (const p of primitives) assert.equal(p.version, LOCKED[p.crate], `${p.crate}: version`);
-  const text = JSON.stringify(primitives.map(({ version: _version, ...p }) => p));
+  const text = JSON.stringify(primitives.map(({ version: _version, ...p }) => p)).replaceAll(ADVISORY_RANGE, '');
   assert.doesNotMatch(text, /\bv?\d+\.\d+\.\d+/, 'an exact version belongs in the version field only');
 });
 
@@ -428,10 +442,10 @@ test('page: thanks the upstream maintainers by project name, and shows versions 
     assert.ok(text.includes(project), `page does not name ${project}`);
   }
   // The page's framing sentence names the polyjose release it describes. Only
-  // that exact sentence is exempt; any other x.y.z still fails.
+  // that exact sentence and ADVISORY_RANGE are exempt; any other x.y.z still fails.
   const framing = 'This page describes polyjose 0.5.1.';
   assert.ok(text.includes(framing), 'the framing sentence is on the page');
-  const outsideTable = textOf(main.replace(/<table class="primitives[^"]*"[\s\S]*?<\/table>/, ' ')).split(framing).join(' ');
+  const outsideTable = textOf(main.replace(/<table class="primitives[^"]*"[\s\S]*?<\/table>/, ' ')).split(framing).join(' ').split(ADVISORY_RANGE).join(' ');
   const versions = [...outsideTable.matchAll(/\bv?\d+\.\d+\.\d+(?:-[\w.]+)?/g)].map((m) => m[0]);
   assert.deepEqual([...new Set(versions)].filter((v) => v !== '0.5.1'), [], 'outside the table, only the release the page describes');
 });

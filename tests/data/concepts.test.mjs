@@ -62,6 +62,11 @@ const IANA = {
 	// and IANA now references RFC 9864 §2.2 for it.
 	EdDSA: ['alg', 'Deprecated', 'RFC 9864 §2.2'],
 	Ed25519: ['alg', 'Optional', 'RFC 9864 §2.2'],
+	// RFC 9964 §8.1.4 registers the ML-DSA names with the whole RFC as the reference; the
+	// algorithms are defined in its §5.
+	'ML-DSA-44': ['alg', 'Optional', 'RFC 9964'],
+	'ML-DSA-65': ['alg', 'Optional', 'RFC 9964'],
+	'ML-DSA-87': ['alg', 'Optional', 'RFC 9964'],
 };
 const IANA_ZIP = { DEF: ['zip', null, 'RFC 7516'] };
 
@@ -72,7 +77,9 @@ const EXPECTED_STATUS = {
 		RS256: 'yes', RS384: 'yes', RS512: 'yes',
 		PS256: 'yes', PS384: 'yes', PS512: 'yes',
 		ES256: 'yes', ES384: 'yes', ES512: 'yes', ES256K: 'yes',
-		Ed25519: 'yes', EdDSA: 'yes', none: 'no',
+		Ed25519: 'yes', EdDSA: 'yes',
+		'ML-DSA-44': 'yes', 'ML-DSA-65': 'yes', 'ML-DSA-87': 'yes',
+		none: 'no',
 	},
 	'jwe-alg': {
 		'RSA-OAEP-256': 'yes',
@@ -123,6 +130,7 @@ const RFC_TITLES = {
 	9068: 'JSON Web Token (JWT) Profile for OAuth 2.0 Access Tokens',
 	9278: 'JWK Thumbprint URI',
 	9864: 'Fully-Specified Algorithms for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE)',
+	9964: 'ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE)',
 };
 
 // The operations of the binding surface, in camelCase, grouped as on the page.
@@ -211,6 +219,9 @@ test('requirement levels and references match the registry', () => {
 		if (r.name === 'EdDSA') {
 			assert.equal(refOf(r.spec), 'RFC 8037 §3.1', 'EdDSA is defined by RFC 8037 §3.1');
 			assert.equal(levelRef, 'RFC 9864 §4.1.2', 'EdDSA was deprecated by RFC 9864 §4.1.2');
+		} else if (r.name.startsWith('ML-DSA-')) {
+			assert.equal(ref, 'RFC 9964', `${r.name} is registered by RFC 9964`);
+			assert.equal(refOf(r.spec), 'RFC 9964 §5', `${r.name} is defined in RFC 9964 §5`);
 		} else {
 			assert.equal(refOf(r.spec), ref, `${r.name} reference`);
 		}
@@ -303,7 +314,7 @@ test('each error code has a one-sentence meaning and typical causes', () => {
 
 // --- standards.json -----------------------------------------------------
 
-test('standards.json lists the fourteen RFCs with titles, links and scope', () => {
+test('standards.json lists the fifteen RFCs with titles, links and scope', () => {
 	assert.deepEqual(
 		standards.rfcs.map((s) => s.rfc),
 		Object.keys(RFC_TITLES).map(Number),

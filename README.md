@@ -4,7 +4,7 @@ This is the public documentation site for [polyjose](https://github.com/bharathk
 
 ## Working on the site
 
-Use Node 24.
+Use Node 24.7 or later.
 
 ```sh
 npm ci

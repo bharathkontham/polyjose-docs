@@ -20,7 +20,7 @@
       "title": "JSON Web Key (JWK)",
       "url": "https://www.rfc-editor.org/rfc/rfc7517",
       "updatedBy": [],
-      "implements": "JWKs and JWK Sets with key types `oct`, `RSA` (public keys, and two-prime private keys), `EC` and `OKP`, and the `use`, `key_ops`, `alg` and `kid` members. `x5c` and `x5t` are carried but not validated as X.509."
+      "implements": "JWKs and JWK Sets with key types `oct`, `RSA` (public keys, and two-prime private keys), `EC`, `OKP` and `AKP` (RFC 9964), and the `use`, `key_ops`, `alg` and `kid` members. `x5c` and `x5t` are carried but not validated as X.509."
     },
     {
       "rfc": 7518,
@@ -98,6 +98,13 @@
       "url": "https://www.rfc-editor.org/rfc/rfc9864",
       "updatedBy": [],
       "implements": "The `Ed25519` algorithm, recommended for new tokens. `EdDSA`, which it deprecates, stays supported for existing tokens."
+    },
+    {
+      "rfc": 9964,
+      "title": "ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE)",
+      "url": "https://www.rfc-editor.org/rfc/rfc9964",
+      "updatedBy": [],
+      "implements": "The post-quantum `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` signature algorithms (pure ML-DSA, empty context), and `AKP` keys with a 32-byte seed as `priv` and their thumbprints. Not the COSE parts."
     }
   ],
   "errata": [

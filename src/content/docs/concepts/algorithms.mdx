@@ -34,6 +34,8 @@ RFC 7518 marks three algorithms Required: `HS256` for JWS ([RFC 7518 §3.1](http
 
 For new tokens, prefer `Ed25519`. [RFC 9864](https://www.rfc-editor.org/rfc/rfc9864) registers it as the fully-specified name for EdDSA with Ed25519, and deprecates the older `EdDSA` identifier, which polyjose keeps for tokens and peers that already use it.
 
+`ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` are the post-quantum signature algorithms of [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964#section-5): ML-DSA (FIPS 204) with one parameter set each. Their keys are `AKP` JWKs, and an AKP key's `alg` is required and names the one algorithm it serves ([RFC 9964 §3](https://www.rfc-editor.org/rfc/rfc9964#section-3)). Their keys and signatures are much larger than those of the other algorithms. [Post-quantum signatures](/guides/post-quantum-signatures/) explains which one to pick, and shows them on every platform.
+
 ## Key management (JWE `alg`)
 
 <AlgorithmMatrix group="jwe-alg" />
@@ -55,4 +57,4 @@ In Kotlin and Swift, a key held by the Secure Enclave, the Keychain (a Keychain 
 - **Signing:** `ES256`, `ES384`, `ES512`, `RS256`, `RS384`, `RS512`, `PS256`, `PS384` and `PS512`.
 - **Decryption:** `ECDH-ES`, `ECDH-ES+A128KW`, `ECDH-ES+A192KW` and `ECDH-ES+A256KW` on P-256, P-384 and P-521, and `RSA-OAEP-256`.
 
-`AppleKey` and `AndroidKeystoreKey` refuse any other algorithm with `UnsupportedAlgorithm` when the key is created. Only `ES256` and ECDH-ES on P-256 are available in every key store. [Hardware-backed keys › Key stores and algorithms](/guides/hardware-backed-keys/#key-stores-and-algorithms) lists what each key store supports, and from which OS version.
+`AppleKey` and `AndroidKeystoreKey` refuse any other algorithm with `UnsupportedAlgorithm` when the key is created. That includes the ML-DSA algorithms: an ML-DSA key is always held by polyjose itself, as a JWK. Only `ES256` and ECDH-ES on P-256 are available in every key store. [Hardware-backed keys › Key stores and algorithms](/guides/hardware-backed-keys/#key-stores-and-algorithms) lists what each key store supports, and from which OS version.

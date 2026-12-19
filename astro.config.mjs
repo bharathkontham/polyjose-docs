@@ -26,6 +26,7 @@ const sidebar = [
       { slug: 'guides/secure-key-storage' },
       { slug: 'guides/hardware-backed-keys' },
       { slug: 'guides/jwk-sets' },
+      { slug: 'guides/post-quantum-signatures' },
       {
         label: 'Migrate',
         collapsed: true,

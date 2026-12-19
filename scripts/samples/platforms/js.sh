@@ -29,8 +29,8 @@ samples_need node npm
 [ "$SAMPLES_PIN_SOURCE" = registry ] || samples_need cargo wasm-pack brotli python3
 [ "$SAMPLES_PIN_SOURCE" = registry ] || [ "$(uname -s)" = Darwin ] \
   || samples_skip "git mode packs @polyjose/node with polyjose's bindings/node/scripts/pack.sh, which runs on macOS only"
-node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' \
-  || samples_skip "Node.js $(node --version) is older than 22.12, the floor of @polyjose/node and @polyjose/wasm"
+node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 24 || (a === 24 && b >= 7) ? 0 : 1)' \
+  || samples_skip "Node.js $(node --version) is older than 24.7, the floor of these samples: the ML-DSA interop test needs ML-DSA in Web Crypto (jose uses it) and in node:crypto"
 tsc="$SAMPLES_ROOT/node_modules/.bin/tsc"
 [ -x "$tsc" ] || samples_skip "the site's dependencies are not installed; run npm ci --ignore-scripts"
 (cd "$SAMPLES_ROOT/samples/web" \
