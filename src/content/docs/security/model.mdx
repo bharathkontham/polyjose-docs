@@ -5,7 +5,7 @@ sidebar:
   label: Security model
 ---
 
-This page describes polyjose 0.5.1.
+This page describes polyjose 0.6.0.
 
 It covers how polyjose builds on its cryptography and the safe defaults it applies, with the RFC sections behind each rule. The same rules hold on every platform: Rust, Node.js, Web, Android and the JVM, and Swift (iOS).
 
@@ -56,6 +56,7 @@ Two known deviations of `rsa`:
 	</thead>
 	<tbody>
 		<tr><th scope="row">Private-key import (a JWK, or a JWK Set member, with <code>priv</code>), key generation</th><td>about 185 KiB</td><td>about 245 KiB</td><td>about 345 KiB</td></tr>
+		<tr><th scope="row">Cloning a private key (Rust)</th><td>about 85 KiB</td><td>about 115 KiB</td><td>about 145 KiB</td></tr>
 		<tr><th scope="row">Signing</th><td>about 120 KiB</td><td>about 150 KiB</td><td>about 185 KiB</td></tr>
 		<tr><th scope="row">Verification</th><td>about 105 KiB</td><td>about 115 KiB</td><td>about 145 KiB</td></tr>
 	</tbody>
